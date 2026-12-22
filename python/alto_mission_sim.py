@@ -879,7 +879,48 @@ def static_checks(p: Params, a=None) -> list[str]:
     if p.get("SBM", default=0) == 1:
         w.append("SBM 1: per the manual, beacon mode keeps the float at the surface sending GPS until a remote "
                  "command ends it. Not simulated: check how your firmware uses it")
+    w += novice_checks(p)
     return sorted(set(w), key=w.index)
+
+
+def novice_checks(p: Params) -> list[str]:
+    """Mistakes a new pilot is likely to make: wrong units, an hour typed as a bit mask, a setting given twice."""
+    w = []
+    for ph in p.phases():
+        pto, pth = p.get("PTO", ph), p.get("PTH", ph, 0) or 0
+        if not pth and pto is not None and 0 < float(pto) <= 3600:
+            w.append(f"phase {ph}: PTO {float(pto):g} s parks the float for only {float(pto):g} seconds before each profile. "
+                     "PTO is in seconds: 10 days is 864000")
+        if isinstance(pth, int) and 0 < pth < 24:
+            hrs = ", ".join(f"{h:02d}:00" for h in range(24) if pth >> h & 1)
+            w.append(f"phase {ph}: PTH {pth} is a bit mask of UTC hours, not an hour: it starts the profile at {hrs} UTC. "
+                     f"For {pth:02d}:00 UTC alone, use {1 << pth}")
+    psi = p.get("PSI")
+    if psi is not None and 0 < float(psi) < 60000:
+        w.append(f"PSI {float(psi):g} ms: the float takes a park sample every {float(psi):g} ms, less than a minute. "
+                 "PSI is in milliseconds: 2 hours is 7200000")
+    ict = p.get("ICT")
+    if p.get("ICM", default=0) and ict is not None and 0 < abs(float(ict)) < 10:
+        w.append(f"ICT {float(ict):g} is {float(ict) / 100:g} °C: ICT is in 0.01 °C, so {float(ict):g} °C would be {float(ict) * 100:g}")
+    if p.get("CPS") is not None and float(p.get("CPS")) == 0:
+        w.append("CPS 0: the CTD profile on the ascent is off, so the float sends no profile data")
+    cmds = [t for t in p.commands if t]
+    if cmds:
+        if not any(t[0].upper() == "MIC" and t[1:2] == ["99"] for t in cmds):
+            w.append("No MIC 99 (reset every setting to its default) in this file: if it is a full mission, any setting it "
+                     "leaves out keeps the value the float already had, not the default this simulator assumes")
+        seen: dict[str, list[str]] = {}
+        for t in cmds:
+            code = t[0].upper()
+            if code in ("MIC", "XFS"):
+                continue
+            two = code in PHASED or code in CTD_TABLE
+            if len(t) == (3 if two else 2):
+                seen.setdefault(code + (t[1] if two else ""), []).append(t[-1])
+        for k, vs in seen.items():
+            if len(vs) > 1:
+                w.append(f"{k} is set {len(vs)} times ({', '.join(vs)}): the float uses the last one, {vs[-1]}")
+    return w
 
 
 # ---------------------------------------------------------------- alamo-cmd bounds
@@ -906,7 +947,11 @@ def check_commands(commands: list[list[str]]) -> tuple[list[str], list[str]]:
             console += [cid] if cid not in console else []
             continue
         if not d:
-            w.append(f'"{tok[0]}" is not a known command')
+            ms = re.fullmatch(r"([A-Za-z]{3})([0-9]+)", tok[0])
+            if ms and ms.group(1).upper() in TABLE:  # DTD2 1500 for DTD 2 1500: the float rejects it, so the change is lost
+                bad.append(f'"{" ".join(tok)}": {cid} is not a command: missing space? ({ms.group(1).upper()} {ms.group(2)} {" ".join(ps)})')
+            else:
+                w.append(f'"{tok[0]}" is not a known command')
             continue
         if d[0] == "K" and cid not in console:
             console.append(cid)  # alamo-cmd warns: it sends over Iridium; a mission file is loaded on the console

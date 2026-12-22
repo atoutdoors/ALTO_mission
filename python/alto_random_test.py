@@ -298,7 +298,7 @@ alamo-cmd's range, right at an alarm's threshold (one under, on, one over), at a
 missions, an unreadable value such as <code>2l00</code>. The test works out on its own, from the alarm rules in
 ALTO_MISSION_SIM_README.md, which red alarms each mission must raise, then checks that the simulator raises every one. A case
 fails if an alarm is missed, the checker crashes or hangs, or the simulated float goes past 2100 dbar with no alarm.
-{'On the page, each change went through the page's edit handler, the code its edit boxes call when you type a value; the page had to raise the same alarms, and the mission file it saved had to give the same alarms again.' if page_done else 'The page was not run for this report.'}
+{'On the page, each change went through the page edit handler, the code its edit boxes call when you type a value; the page had to raise the same alarms, and the mission file it saved had to give the same alarms again.' if page_done else 'The page was not run for this report.'}
 The longest single check took {slow:.1f} s.</div>
 <h2>By alarm</h2>
 <table><thead><tr><th>#</th><th>Alarm</th><th>Missions that needed it</th><th>alto_mission_sim.py</th><th>alto_mission_sim.html</th><th>Raised with no rule needing it</th></tr></thead><tbody>{rows}</tbody></table>

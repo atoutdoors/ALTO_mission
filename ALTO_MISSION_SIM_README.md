@@ -184,6 +184,19 @@ Fires on any of:
 | Hold depth too shallow | `ICD ≤ ICX` | The manual: ICD must be greater than ICX. |
 | Hold timeout too short | `ICR` (minutes) shorter than the time to sink to ICD at the descent speed | The manual: ICR must give the float time to reach its hold pressure. |
 
+### Novice mistakes
+| Rule | Trigger | Why |
+|---|---|---|
+| Very short park | `0 < PTO ≤ 3600` s in a phase without PTH | PTO is in seconds. `PTO 2 10` parks for 10 s, not 10 days, and the float profiles nonstop. |
+| Park samples under a minute | `0 < PSI < 60000` | PSI is in milliseconds: `PSI 7200` samples every 7.2 s, not every 2 h. |
+| PTH looks like an hour | `0 < PTH < 24` | PTH is a bit mask of UTC hours: `PTH 2 12` profiles at 02:00 and 03:00. For 12:00 alone use 4096. |
+| Ice threshold looks like °C | `ICM` on and `ICT` between -10 and 10, not 0 | ICT is in 0.01 °C: `ICT -2` is -0.02 °C. For -2 °C write -200. |
+| CTD profile off | `CPS 0` | The float sends no profile data. |
+| No MIC 99 | a command file without `MIC 99` | Settings the file leaves out keep the float's old values, not the defaults. |
+| Setting given twice | the same command (and phase) on two lines | The float uses the last one. Common when a line is added at the bottom instead of edited. |
+
+A command with its phase stuck on, such as `DTD2 1500` for `DTD 2 1500`, is part of alarm 11: the float rejects it, so the change is lost. Lower-case commands (`mds 2100`) are fine: the float takes either case.
+
 ### Factory-set parameters (page only)
 You get a warning if you change any of these. The piloting manual marks them "Factory-set – do not use":
 
@@ -229,7 +242,7 @@ With no argument it looks for `alamo-cmd` beside this repository's folder.
 
 ## Failure testing
 
-`failure_testing.pdf` is the record of a test of the error catcher against 70 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page and the Python tool each caught all 70. A random-value test (below) then ran 500 random missions through both; the report for both tests is in `failure_testing.pdf`.
+`failure_testing.pdf` is the record of a test of the error catcher against 105 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, combinations, and 35 bad ideas a novice pilot might try, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page and the Python tool each caught all 105. A random-value test (below) then ran 500 random missions through both; the report for both tests is in `failure_testing.pdf`.
 
 **Running it again:**
 
@@ -270,7 +283,7 @@ for (const c of J.cases) {
 
 The check of the saved file reruns the Python checks on the mission file the page would save, so it also tests that saving keeps every change.
 
-`failure_testing.pdf` holds both reports: the 70 fixed cases first, then the random-value test.
+`failure_testing.pdf` holds both reports: the 105 fixed cases first, then the random-value test.
 
 ## Cycle notes (from the simulation)
 

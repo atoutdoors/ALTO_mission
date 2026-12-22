@@ -817,6 +817,37 @@ function staticWarnings(m,o){
     if(hits.length) w.push(`Water depth ${o.water} dbar: ${hits.join(", ")} dbar would put the float on the seabed, where it can stick in mud or snag; seeks won't adjust DFT on the bottom (manual)`);
   }
   if(get("SBM",null,0)===1) w.push("SBM 1: per the manual, beacon mode keeps the float at the surface sending GPS until a remote command ends it. Not simulated: check how your firmware uses it");
+  return w.concat(noviceWarnings(m));
+}
+// mistakes a new pilot is likely to make: wrong units, an hour typed as a bit mask, a setting given twice
+function noviceWarnings(m){
+  const {get,phases}=m, w=[], p2=h=>String(h).padStart(2,"0");
+  for(const ph of phases){
+    const pto=get("PTO",ph), pth=get("PTH",ph,0)||0;
+    if(!pth&&pto!==undefined&&pto>0&&pto<=3600) w.push(`phase ${ph}: PTO ${pto} s parks the float for only ${pto} seconds before each profile. PTO is in seconds: 10 days is 864000`);
+    if(Number.isInteger(pth)&&pth>0&&pth<24){
+      const hrs=[...Array(24).keys()].filter(h=>(pth>>h)&1).map(h=>p2(h)+":00").join(", ");
+      w.push(`phase ${ph}: PTH ${pth} is a bit mask of UTC hours, not an hour: it starts the profile at ${hrs} UTC. For ${p2(pth)}:00 UTC alone, use ${1<<pth}`);
+    }
+  }
+  const psi=get("PSI");
+  if(psi!==undefined&&psi>0&&psi<60000) w.push(`PSI ${psi} ms: the float takes a park sample every ${psi} ms, less than a minute. PSI is in milliseconds: 2 hours is 7200000`);
+  const ict=get("ICT");
+  if(get("ICM",null,0)&&ict!==undefined&&Math.abs(ict)>0&&Math.abs(ict)<10) w.push(`ICT ${ict} is ${+(ict/100).toPrecision(6)} °C: ICT is in 0.01 °C, so ${ict} °C would be ${ict*100}`);
+  if(get("CPS")===0) w.push("CPS 0: the CTD profile on the ascent is off, so the float sends no profile data");
+  if(mission&&mission.format==="command"){
+    const cmds=String(S.text).replace(/\r/g,"").split("\n").map(l=>l.split(";")[0].trim()).filter(Boolean).map(l=>l.split(/\s+/));
+    if(cmds.length){
+      if(!cmds.some(t=>t[0].toUpperCase()==="MIC"&&t[1]==="99")) w.push("No MIC 99 (reset every setting to its default) in this file: if it is a full mission, any setting it leaves out keeps the value the float already had, not the default this simulator assumes");
+      const seen=new Map();
+      for(const t of cmds){
+        const code=t[0].toUpperCase(); if(code==="MIC"||code==="XFS") continue;
+        const two=PHASED.has(code)||TABLED.has(code);
+        if(t.length===(two?3:2)){const k=code+(two?t[1]:""); if(!seen.has(k)) seen.set(k,[]); seen.get(k).push(t[t.length-1]);}
+      }
+      for(const [k,vs] of seen) if(vs.length>1) w.push(`${k} is set ${vs.length} times (${vs.join(", ")}): the float uses the last one, ${vs[vs.length-1]}`);
+    }
+  }
   return w;
 }
 
@@ -832,7 +863,9 @@ function cmdChecks(text){
     const t=raw.split(";")[0].trim(); if(!t) continue;
     const tok=t.split(/\s+/), id=tok[0].toUpperCase(), ps=tok.slice(1), d=CMDB[id];
     if(id==="XFS"){if(!K.includes(id)) K.push(id);continue;} // the float's file-system command, used in bench mission files; not in alamo-cmd's table
-    if(!d){W.push(`"${tok[0]}" is not a known command`);continue;}
+    if(!d){const ms=tok[0].match(/^([A-Za-z]{3})([0-9]+)$/); // DTD2 1500 for DTD 2 1500: the float rejects it, so the change is lost
+      if(ms&&CMDB[ms[1].toUpperCase()]) A.push(`"${t}": ${id} is not a command: missing space? (${ms[1].toUpperCase()} ${ms[2]} ${ps.join(" ")})`);
+      else W.push(`"${tok[0]}" is not a known command`); continue;}
     if(d[0]==="K"&&!K.includes(id)) K.push(id); // alamo-cmd warns: it sends over Iridium; a mission file is loaded on the console
     if(!d[1]) continue;
     const args=d[2];
