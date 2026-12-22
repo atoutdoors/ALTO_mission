@@ -1,4 +1,4 @@
-# ALTO_stuff
+# ALTO_mission
 
 ## ▶ Start here: [`alto_mission_sim.html`](alto_mission_sim.html)
 
