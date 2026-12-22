@@ -23,4 +23,4 @@ Every rule it checks, and where it comes from, is in [`ALTO_MISSION_SIM_README.m
 You don't need these to use the page.
 
 - [`ALTO_MISSION_SIM_README.md`](ALTO_MISSION_SIM_README.md): every rule the simulator checks, with its source.
-- [`alto_pressure_test_report.html`](alto_pressure_test_report.html): the report from testing the alarms against 70 risky missions (all 70 caught).
+- [`failure_testing.pdf`](failure_testing.pdf): the report from testing the alarms against 70 missions that could lose a float (all 70 caught).

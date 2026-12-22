@@ -220,9 +220,9 @@ Where alamo-cmd has bounds for a parameter, they replace the v3.6 manual's range
 
 The page holds a copy of alamo-cmd's table (`const CMDB`, between the `alamo-cmd bounds` markers). When alamo-cmd's table changes, that block needs copying again from `src/CmdTable.cpp`.
 
-## Pressure test
+## Failure testing
 
-`alto_pressure_test_report.html` is the record of a test of the error catcher against 70 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page caught all 70.
+`failure_testing.pdf` is the record of a test of the error catcher against 70 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page caught all 70.
 
 ## Cycle notes (from the simulation)
 
