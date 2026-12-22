@@ -930,7 +930,10 @@ function alarms(m,o){
     why:`During the ascent the float pumps for APS, then in APN-on / APF-off cycles whenever it rises slower than ARR, until it reaches ASD or the pump has run for APM in total (manual, Determining Surface Conditions). The ${o.float} default APM is ${FLOAT.apmDefault} s; the manual says it should not be modified in normal operation.`});
   if(get("SET",null,15)===0) out.push({title:"Iridium is off (SET 0): the float can't send data or take commands",items:["SET 0 = no satellite (manual)"],keys:["SET"],
     why:"With SET 0 the float never calls Iridium, so no profile is ever sent and no remote command can reach it, including one to fix this setting."});
-  const used=phases.filter(ph=>!ran.size||ran.has(ph)), up0=used.length?used:phases;
+  // every phase the float goes through (MPS, then each phase's MNS), not just those the simulation reached
+  const chain=[]; let cph=get("MPS",null,0); if(!phases.includes(cph)&&phases.length) cph=phases[0];
+  while(phases.includes(cph)&&!chain.includes(cph)){chain.push(cph); cph=get("MNS",cph,cph);}
+  const used=phases.filter(ph=>!ran.size||ran.has(ph)||chain.includes(ph)), up0=used.length?used:phases;
   const deepest=Math.max(0,...up0.map(ph=>get("DTD",ph,300)),...up0.filter(ph=>get("PFM",ph,0)===1).map(ph=>get("PFD",ph,0)));
   const aps=get("APS",null,10);
   if(deepest>=1000&&aps<=10) out.push({title:"The first ascent pump is too short to bring the float up from depth",items:[`APS ${aps} s with profiles from ${deepest} dbar`],keys:["APS"],

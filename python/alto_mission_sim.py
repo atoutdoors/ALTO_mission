@@ -649,7 +649,15 @@ def alarms(p: Params, a, ran: set | None = None) -> list[dict]:
                     "items": ["SET 0 = no satellite (manual)"],
                     "why": "With SET 0 the float never calls Iridium, so no profile is ever sent and no remote command "
                            "can reach it, including one to fix this setting."})
-    used = [ph for ph in phases if ran is None or ph in ran] or phases
+    # every phase the float goes through (MPS, then each phase's MNS), not just those the simulation reached:
+    # a long park can push a deep phase past the end of the simulation
+    ph, chain = int(p.get("MPS", default=0)), []
+    if ph not in phases and phases:
+        ph = phases[0]
+    while ph in phases and ph not in chain:
+        chain.append(ph)
+        ph = int(p.get("MNS", ph, ph))
+    used = [ph for ph in phases if ran is None or ph in ran or ph in chain] or phases
     deepest = max([float(p.get("DTD", ph, 300)) for ph in used]
                   + [float(p.get("PFD", ph, 0)) for ph in used if int(p.get("PFM", ph, 0)) == 1] or [0])
     aps = float(p.get("APS", default=10))

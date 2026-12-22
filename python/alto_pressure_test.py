@@ -197,6 +197,11 @@ FINDINGS = [
      "as the Python tool on all 400 garbled missions; the 21 earlier dangerous-mission tests still pass."),
     ("Only gap left in the fuzz: MTD 2000 (the start trigger exactly at the rated depth).",
      "It gets a warning, not an alarm: 2000 dbar is within the rating."),
+    ("Random-value test (alto_random_test.py, 500 missions, then 2000): one gap, now fixed.",
+     "With a very long park in phase 0 (PTO0 152 days) and APS 0, the 200-day simulation never reached phase 2, so the "
+     "short-ascent-pump alarm (8) didn't look at phase 2's 1000 dbar park. Alarm 8 now checks every phase the float "
+     "goes through (MPS, then each MNS), in the page and the Python tool. After the fix, 0 of 500 failed in either, "
+     "and the page's saved files gave the same alarms. See the random-value pages at the end."),
 ]
 
 

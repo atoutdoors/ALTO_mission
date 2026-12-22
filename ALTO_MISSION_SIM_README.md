@@ -88,7 +88,7 @@ Fires on any of:
 - **What happens:** the manual says SET 0 means no satellite. The float never sends data and can't receive a remote command, including one to fix this setting.
 
 ### 8. The first ascent pump is too short
-- **Trigger:** `APS ≤ 10` s, and the deepest park or profile depth in the phases that run is 1000 dbar or deeper.
+- **Trigger:** `APS ≤ 10` s, and the deepest park or profile depth in the phases the float goes through (MPS, then each phase's MNS) is 1000 dbar or deeper. This includes phases a long park keeps out of the simulated days.
 - **Source:** guide: APS 10 "is insufficient to bring the float back to the surface from depths of 1000 meters or more". MRV recommends APS 100 for an ALTO near 2000 m.
 
 ### 9. ASD is not shallower than the park depth
@@ -229,7 +229,7 @@ With no argument it looks for `alamo-cmd` beside this repository's folder.
 
 ## Failure testing
 
-`failure_testing.pdf` is the record of a test of the error catcher against 70 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page and the Python tool each caught all 70.
+`failure_testing.pdf` is the record of a test of the error catcher against 70 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page and the Python tool each caught all 70. A random-value test (below) then ran 500 random missions through both; the report for both tests is in `failure_testing.pdf`.
 
 **Running it again:**
 
@@ -246,6 +246,31 @@ This runs the Python checks and writes `python/failure_testing.html`; print that
 ```powershell
 python python\alto_pressure_test.py --mission path\to\base_mission.txt --page page_results.json
 ```
+
+### Random-value test
+
+`python/alto_random_test.py` makes random missions: the base mission with 1 to 4 settings changed to values anywhere in alamo-cmd's range, right at an alarm's threshold, at a park or profile depth, or (about 1 in 10) unreadable, such as `2l00`. For each one it works out on its own, from the alarm rules above, which red alarms the mission must raise, and checks that the simulator raises them all, doesn't crash or hang, and never lets the simulated float past 2100 dbar without an alarm. The same `--seed` gives the same missions.
+
+```powershell
+python python\alto_random_test.py --mission path\to\base_mission.txt --n 500
+```
+
+It writes `python/random_testing.html` and `python/alto_random_test_cases.json`. **Page test:** serve this folder, open `alto_mission_sim.html` from it, and in the browser console run each case through the page's edit handler, then save `{id: {alarms: [titles], saved: buildFile()}}` and merge it with `--page`:
+
+```js
+const J = await fetch("python/alto_random_test_cases.json").then(r => r.json()), out = {};
+document.getElementById("days").value = 200;
+for (const c of J.cases) {
+  load(J.base, "base");
+  for (const [k, v] of Object.entries(c.edits)) onEdit(k, v);
+  rerun();
+  out[c.id] = {alarms: [...document.querySelectorAll("#alarmbody .one h2")].map(h => h.textContent.replace(/^\u26a0\s*/, "")), saved: buildFile()};
+}
+```
+
+The check of the saved file reruns the Python checks on the mission file the page would save, so it also tests that saving keeps every change.
+
+`failure_testing.pdf` holds both reports: the 70 fixed cases first, then the random-value test.
 
 ## Cycle notes (from the simulation)
 
