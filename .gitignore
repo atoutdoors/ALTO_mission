@@ -1,6 +1,2 @@
-__pycache__/
-*.pyc
-# written by alto_pressure_test.py; they hold whole mission files
-alto_pressure_test_cases.json
-alto_pressure_test_results.json
-page_results.json
+# test outputs hold whole mission files
+*.json

@@ -1,6 +1,6 @@
 # ALTO mission simulator: safety rules
 
-`alto_mission_sim.html` loads an ALTO mission file, simulates what the float would do, and checks the settings against the rules below. The Python tool `alto_mission_sim.py` applies the same rules, apart from the factory-set edit check, which only the page can make because it knows what you changed.
+`alto_mission_sim.html` loads an ALTO mission file, simulates what the float would do, and checks the settings against the rules below.
 
 The rules come from three sources:
 - the ALAMO/S2-H User's Manual v3.6 (**manual**);
@@ -11,7 +11,7 @@ Rules marked **judgment** use a threshold chosen for this tool, not a number fro
 
 ## The float: ALTO
 
-This version is for the ALTO only. Its limits are fixed in one block, `const FLOAT` in the page and `FLOAT` in the Python tool:
+This version is for the ALTO only. Its limits are fixed in one block, `const FLOAT` in the page:
 
 | Value | ALTO | Used for |
 |---|---|---|
@@ -21,10 +21,9 @@ This version is for the ALTO only. Its limits are fixed in one block, `const FLO
 | Recommended APS | 100 s | The APS warning for profiles near the rated depth (guide). |
 
 **Making a version for another float type** (for example ALAMO, rated 1200 dbar, APM 1020 s, APS 40 s):
-1. Copy `alto_mission_sim.html` and `alto_mission_sim.py` to `<float>_mission_sim.html` and `<float>_mission_sim.py`.
-2. Change the `FLOAT` block in each. Change the page title and heading, and the `STORE` key (it keeps each page's saved state separate).
-3. Copy this README and `alto_pressure_test.py`, and point the test at the new module. Change the depth cases to the new rated depth.
-4. `make_bounds.py` updates the alamo-cmd bounds in every `*_mission_sim.html`. `mission_params.py`, `mission_sampling.py`, `mission_bounds.py` and `baseline_json.py` are shared by all versions.
+1. Copy `alto_mission_sim.html` to `<float>_mission_sim.html`.
+2. Change its `FLOAT` block, the page title and heading, and the `STORE` key (it keeps each page's saved state separate).
+3. Copy this README and change the float limits in it.
 
 ## How problems are shown
 
@@ -35,17 +34,15 @@ This version is for the ALTO only. Its limits are fixed in one block, `const FLO
 | **alamo-cmd note** | ℹ in grey at the end of the warnings list. | A value alamo-cmd accepts but hasn't sent before, and bench-only commands. See [alamo-cmd bounds](#alamo-cmd-bounds). |
 | **Cycle note** | Notes column of the cycle-by-cycle timeline. | What happened to the float in a particular simulated dive. |
 
-The Python tool prints alarms as a `!!!` block at the top of its report, and warnings under **Warnings**.
-
 ## Settings the rules use
 
-Besides the mission file, some rules depend on these page settings (Python flags in brackets).
+Besides the mission file, some rules depend on these page settings.
 
 | Setting | Default | Used for |
 |---|---|---|
-| Water depth at the site (`--water-depth`) | blank (unknown) | Seabed checks. These are skipped when it's blank. |
-| Descent speed (`--descent-cms`) | 10 cm/s | Descent-timing checks. |
-| CTD (`--sensor`) | RBR | RBR sampling-period checks. |
+| Water depth at the site | blank (unknown) | Seabed checks. These are skipped when it's blank. |
+| Descent speed | 10 cm/s | Descent-timing checks. |
+| CTD | RBR | RBR sampling-period checks. |
 
 When the mission doesn't set a parameter, the rules use the manual's default. For example: MDS 2000, DTD 300, ASD 2, APS 10, ARR 10, MTD 10, SET 15, SGT 15.
 
@@ -217,35 +214,15 @@ Two places where the simulator differs from alamo-cmd, both because a mission fi
 - **Console commands** (`PNC`, `PXC`, …) get one note. alamo-cmd gives a warning for each.
 - **`XFS`** (the float's file-system command, used in bench missions) isn't in alamo-cmd's table. The simulator lists it in that same note instead of warning that it is unknown.
 
-These checks need a mission **command file** (`CODE [phase] value` per line), which is what alamo-cmd reads. A baseline JSON or MIC 0 log stores values in display units (for example ICT `-1.65` rather than `-165`), so for those the Python report says "not checked".
+These checks need a mission **command file** (`CODE [phase] value` per line), which is what alamo-cmd reads.
 
 Where alamo-cmd has bounds for a parameter, they replace the v3.6 manual's range check, so the two never give conflicting warnings. For example, the manual's ARR range is 1–20 but alamo-cmd's is 1–100. The safety alarms are separate and still apply: ARR below 1, for example, is still an alarm.
 
-**Keeping the bounds in step.** The page holds a copy of alamo-cmd's table (`const CMDB`, between the `alamo-cmd bounds` markers), and so does `mission_bounds.py` for the Python tool. After alamo-cmd's table changes, run this to copy it again:
-
-```powershell
-python make_bounds.py ..\alamo-cmd\src\CmdTable.cpp
-```
-
-With no argument it looks for `alamo-cmd` beside `ALTO_stuff`.
+The page holds a copy of alamo-cmd's table (`const CMDB`, between the `alamo-cmd bounds` markers). When alamo-cmd's table changes, that block needs copying again from `src/CmdTable.cpp`.
 
 ## Pressure test
 
-`alto_pressure_test.py` checks the error catcher against 70 risky ALTO missions. Each is a base mission file with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations. It also includes two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear. An alarm that only comes out as a warning counts as missed.
-
-```powershell
-python alto_pressure_test.py --mission path\to\base_mission.txt
-```
-
-The cases are written for an ALTO Argo mission command file with MDS 2100, three phases parking at 500 and 1000 dbar, and APS 80; the exact settings are listed at the top of `alto_pressure_test.py`. With a different base mission some cases may not test what they say.
-
-This runs the Python checks and writes `alto_pressure_test_report.html`. It also writes `alto_pressure_test_cases.json`, the same mission texts for the page.
-
-**Page test.** Serve this folder (for example `python -m http.server`) and open `alto_mission_sim.html` from it. In the browser console, run each case through `load(text, id)`, then read `#alarmbody` and `#warns`. Save the results as `{id: {alarms, warns, notes, error}}` and merge them into the report:
-
-```powershell
-python alto_pressure_test.py --mission path\to\base_mission.txt --page page_results.json
-```
+`alto_pressure_test_report.html` is the record of a test of the error catcher against 70 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, and combinations, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page caught all 70.
 
 ## Cycle notes (from the simulation)
 
