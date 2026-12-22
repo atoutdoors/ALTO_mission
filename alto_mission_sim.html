@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALTO mission simulator</title>
+<meta name="claude:search" content="An interactive simulator for ALTO profiling float mission files. Load a mission command file, see a depth-against-time plot of the dive cycles and a sampling schematic for each phase, edit any parameter to see the effect, and save the edited mission under a new name.">
+<style>
+:root{color-scheme:light dark;--bg:#f4f6fa;--card:#ffffff;--ink:#14213d;--mute:#56637a;--panel:#edf1f7;--line:#dbe2ec;--blue:#1565c0;--blue2:#0b3d91;
+ --navy:#0b1f4b;--pri:#0b1f4b;--acc:#d10f58;--orange:#e8710a;--red:#c62828;--sea:#f6f9fd;--chg:#fde8f0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#070f26;--card:#0d1934;--ink:#e6ecf7;--mute:#9aa8c3;--panel:#142347;--line:#22335c;--blue:#5aa9ff;--blue2:#9cccff;--pri:#2f6bff;--acc:#ff4d8d;--red:#ff6b6b;--sea:#0a1530;--chg:#3b1428}}
+:root[data-theme=dark]{--bg:#070f26;--card:#0d1934;--ink:#e6ecf7;--mute:#9aa8c3;--panel:#142347;--line:#22335c;--blue:#5aa9ff;--blue2:#9cccff;--pri:#2f6bff;--acc:#ff4d8d;--red:#ff6b6b;--sea:#0a1530;--chg:#3b1428}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 "Open Sans",Verdana,Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue);text-decoration:none}a:hover{color:var(--blue2)}
+.wrap{max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+header{border-bottom:1px solid var(--line);padding:18px 0 14px}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 4px}
+h2{font-size:20px;margin:0 0 4px}
+p{margin:0 0 10px}
+.sub{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button,.btn,input,select{font:inherit;font-size:16px}
+button,.btn{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri,.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button:hover,.btn:hover{border-color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+label{font-size:13px;color:var(--mute);display:grid;gap:2px}
+.mname{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+section{padding:22px 0;border-bottom:1px solid var(--line)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+.fig{background:var(--panel);border-radius:8px;padding:10px 14px}
+.fig b{display:block;font-size:24px;line-height:1.15}
+.fig span{font-size:13px;color:var(--mute)}
+.fig .was{color:var(--orange);font-size:13px;display:block}
+#alarm{position:sticky;top:0;z-index:50;background:#b71c1c;color:#fff;border-bottom:4px solid #7f0000;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#alarm[hidden]{display:none}
+#alarm .wrap{padding-top:14px;padding-bottom:14px}
+#alarm h2{margin:0 0 6px;font-size:28px;line-height:1.15;color:#fff;letter-spacing:.01em}
+#alarm p{margin:4px 0;font-size:16px;color:#fff}
+#alarm ul{margin:6px 0;padding-left:22px;font-size:18px;font-weight:700}
+#alarm .one+.one{margin-top:14px;padding-top:12px;border-top:2px solid rgba(255,255,255,.45)}
+#alarm.pulse{animation:alarmpulse 1.2s ease-in-out 2}
+@keyframes alarmpulse{50%{background:#e53935}}
+.fac{color:var(--orange);font-size:11px;font-weight:700}
+input.bad{outline:3px solid #d32f2f!important;background:#ffebee!important;color:#7f0000!important}
+.warn{margin:8px 0 0;padding:0;list-style:none}
+.warn li{color:var(--red);font-size:14px;padding:2px 0}
+.warn li::before{content:"\26A0  "}
+.warn li.nt{color:var(--mute)}.warn li.nt::before{content:"\2139  "}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.chartbox{background:var(--sea);border:1px solid var(--line);border-radius:8px;padding:6px}
+#ts{display:block;width:100%;touch-action:none;user-select:none}
+#readout{min-height:24px;font-size:14px;color:var(--mute);margin:6px 2px}
+#readout b{color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.schem{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px;margin-top:10px}
+.schem h3{font-size:15px;margin:0 0 4px}
+.schem svg{width:100%;height:auto;display:block;background:var(--sea);border:1px solid var(--line);border-radius:8px}
+svg text{fill:var(--mute);font-size:11px;font-family:inherit}
+svg text.h{fill:var(--ink);font-size:13px;font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+thead th{font-size:13px;color:var(--mute)}
+tr.sec th{background:var(--panel);font-size:14px;color:var(--ink);padding-top:8px}
+td.code{font-family:Consolas,ui-monospace,monospace;white-space:nowrap;font-weight:700}
+td.val input{width:9.5em;min-height:38px}
+tr.changed td{background:var(--chg)}
+tr.changed td.val input{border-color:var(--orange)}
+tr.unset td.val input::placeholder{color:var(--orange)}
+td.used{font-size:12px;color:var(--mute);white-space:nowrap}
+td.mean small{display:block;color:var(--mute);font-size:12px}
+button.rs{min-height:32px;padding:2px 10px;font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+textarea{width:100%;min-height:180px;font:13px/1.4 Consolas,ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--blue);min-height:32px}
+#drop{position:fixed;inset:0;background:rgba(33,150,243,.18);border:4px dashed var(--blue);display:none;place-items:center;font-size:24px;font-weight:700;z-index:9}
+.note{font-size:13px;color:var(--mute)}
+#status{font-size:14px;color:var(--mute)}
+.ok{color:#2e7d32}
+.qh{font-size:16px;margin:16px 0 2px}
+.qgrid{width:auto;min-width:100%}
+.qgrid th,.qgrid td{padding:4px 6px;white-space:nowrap}
+.qgrid th[scope=row]{font-weight:400;color:var(--mute);font-size:12px;white-space:normal;min-width:7em;max-width:11em;line-height:1.25}
+.qgrid th[scope=row] b{display:block}
+.qgrid th[scope=row] b{color:var(--ink);font-family:Consolas,ui-monospace,monospace;margin-right:6px}
+.qgrid thead th{text-align:center}
+.qgrid input,.qglob input{width:6.5em;min-height:38px;padding:4px 8px}
+.qgrid small,.qglob small{display:block;font-size:12px;color:var(--mute);min-height:1em}
+.qglob{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 12px;margin-top:10px}
+.qglob label b{color:var(--ink);font-family:Consolas,ui-monospace,monospace}
+input.chg{border-color:var(--orange);background:var(--chg)}
+#upd{font-size:13px;color:var(--mute);padding:4px 8px;border-radius:6px}
+#upd.flash{background:var(--chg);color:var(--ink)}
+@media(min-width:1150px){
+ .layout{max-width:1760px;display:grid;grid-template-columns:minmax(0,1fr) minmax(460px,40%);gap:0 32px;align-items:start}
+ #params{position:sticky;top:0;max-height:100vh;overflow:auto;padding:22px 4px 22px 0}
+ #params table{font-size:13px} #params td.val input{width:7.5em}
+}
+@media(max-width:1149px){.layout{display:flex;flex-direction:column}.left{display:contents}#summary{order:1}#series{order:2}#params{order:3;padding:22px 0;border-bottom:1px solid var(--line)}#sampling{order:4}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.sec{display:table-row}}
+#upd{transition:background .4s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* restyle */
+.floatinfo{display:flex;flex-direction:column;justify-content:center;font-size:13px;line-height:1.3}.floatinfo b{font-size:15px}.floatinfo span{color:var(--mute)}
+body{font:16px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+.sub{font-size:14.5px;max-width:78ch}
+header{background:var(--navy);color:#fff;border:0;padding:30px 0 24px}
+header h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;color:#fff}
+header .sub{color:#c6d2ea;font-size:15px}
+header code{color:#fff;background:rgba(255,255,255,.12);padding:1px 6px;border-radius:4px;font-size:13px}
+header button,header .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+header button:hover,header .btn:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+header .btn.pri{background:#fff;color:var(--navy)!important;border-color:#fff;font-weight:600}
+header .mname{color:#fff;font-size:16px;font-weight:600;margin-left:6px}
+header summary{color:#9cc7ff}
+header :focus-visible{outline-color:#9cc7ff}
+.beta{font-size:15px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:4px 12px;letter-spacing:0;text-transform:none;vertical-align:.5em;margin-left:8px;white-space:nowrap}
+button.pri,.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+button.pri:hover{filter:brightness(1.15);border-color:var(--pri)}
+button,.btn{border-radius:8px}
+input,select,textarea,#wish{border-radius:8px}
+main.layout{padding-top:24px}
+section,#wishbox,#params{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px clamp(16px,2vw,26px);margin-bottom:20px}
+#wish{min-height:86px;font-size:16px;padding:12px}
+#wishbox .bar{gap:8px 10px}
+#wishbox .chip{background:none;border:0;color:var(--blue);padding:0 4px;min-height:32px;font-size:14px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+#wishbox .chip:hover{text-decoration-color:currentColor}
+.figs{gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.fig{background:var(--panel);border-radius:10px;padding:12px 16px}
+.fig b{font-size:clamp(20px,1.9vw,28px);letter-spacing:-.01em;white-space:nowrap}
+.fig span{display:block;line-height:1.4;margin-top:2px}
+.fig .was{color:var(--acc)}
+.chartbox,.schem svg{border-radius:10px}
+.settings{gap:12px 14px}
+tr.changed td{background:var(--chg)}
+tr.changed td.val input,input.chg{border-color:var(--acc)}
+tr.unset td.val input::placeholder{color:var(--mute)}
+.qgrid input::placeholder,td.val input::placeholder{font-size:13px}
+.airead{border-left-color:var(--pri);border-radius:0 8px 8px 0}
+#save .tools{align-items:end}
+@media(min-width:1150px){
+ .layout,.wrap{max-width:1760px}.layout{gap:0 24px}
+ #params{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:22px 20px;margin-top:0}
+}
+@media(max-width:1149px){#params{padding:22px clamp(16px,2vw,26px);border-bottom:1px solid var(--line)}}
+@media(max-width:600px){section,#wishbox,#params{border-radius:10px;padding:18px 14px}header{padding:22px 0 18px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]&&c.closest('table').rows[0].cells[i].textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="drop">Drop the mission file to load it</div>
+<header><div class="wrap">
+ <h1>ALTO mission simulator</h1>
+ <p class="sub">Load an ALTO mission file (the <code>CODE [phase] value ; comment</code> format), see what the float would do, change any setting and save the result as a new mission file.</p>
+ <div class="bar">
+  <label class="btn pri" for="file" style="display:inline-flex;align-items:center;color:#fff">Open mission file…</label>
+  <input type="file" id="file" accept=".txt,.mis,.cfg,.json,.log,text/plain" hidden>
+  <button id="ex" type="button">Load example</button>
+  <span class="mname" id="mname"></span>
+ </div>
+ <details id="pastebox"><summary>Or paste mission text</summary>
+  <textarea id="paste" placeholder="Paste a mission file here (MDS 2100 ; [dBar] bailout pressure …)"></textarea>
+  <div class="bar"><button id="usepaste" type="button">Use pasted text</button></div>
+ </details>
+</div></header>
+
+<div id="alarm" role="alert" hidden><div class="wrap" id="alarmbody"></div></div>
+<main class="wrap layout">
+<div class="left">
+<section id="summary">
+ <h2 id="headline">Mission</h2>
+ <div class="figs" id="figs"></div>
+ <ul class="warn" id="warns"></ul>
+</section>
+
+<section id="series">
+ <h2>Time series</h2>
+ <p class="sub">Pressure against time for the whole run. Drag across the plot to zoom in; double-click or Reset zoom to see it all. When you've changed settings, the grey line is the mission as loaded.</p>
+ <div class="settings">
+  <label for="days">Days to simulate<input id="days" type="number" min="1" max="3650" step="1" value="30"></label>
+  <label for="t0">Start (UTC)<input id="t0" type="datetime-local"></label>
+  <label for="mode">Mission starts<select id="mode"><option value="depth">when deployed (sinks past MTD)</option><option value="timeout">by itself after MTS (no deployment)</option></select></label>
+  <label for="down">Descent speed, cm/s<input id="down" type="number" min="0.5" max="100" step="0.5" value="10"></label>
+  <label for="air">Air assist, minutes<input id="air" type="number" min="0" max="60" step="0.5" value="5"></label>
+  <div class="floatinfo" id="floatinfo"></div>
+  <label for="water">Water depth at the site, dbar<input id="water" type="number" min="0" max="11000" step="10" placeholder="unknown"></label>
+  <label for="sensor">CTD<select id="sensor"><option value="rbr">RBR</option><option value="seabird">Sea-Bird</option></select></label>
+  <label for="gps">GPS fix, minutes<input id="gps" type="number" min="0" max="120" step="0.5" value="2"></label>
+  <label for="tx">Iridium, minutes<input id="tx" type="number" min="0" max="240" step="0.5" value="8"></label>
+ </div>
+ <div class="chartbox"><div id="readout">Hover the plot to read the float's state.</div><svg id="ts" role="img" aria-label="Float pressure against time"></svg></div>
+ <div class="bar">
+  <div class="legend"><span><i style="background:var(--blue)"></i>Edited mission</span><span id="lgorig"><i style="background:var(--mute)"></i>Mission as loaded</span><span>Top strip: mission phase</span></div>
+  <span id="upd" aria-live="polite"></span>
+  <button id="unzoom" type="button">Reset zoom</button>
+ </div>
+ <details><summary>Cycle-by-cycle timeline</summary><div class="scroll"><table class="stack" id="cyc"></table></div></details>
+</section>
+
+<section id="sampling">
+ <h2>Sampling scheme</h2>
+ <p class="sub">Where the float samples in one cycle of each phase it runs (its last cycle of that phase). Depth is down the page. Counts are estimates from the settings; hover a profile zone for detail.</p>
+ <div class="schem" id="schem"></div>
+</section>
+
+</div>
+<aside id="params">
+ <h2>Phase settings</h2>
+ <p class="sub">The settings that shape the plot. Type a new value and the plot, figures and sampling scheme redraw as you type.</p>
+ <div class="scroll"><table class="qgrid" id="pgrid"></table></div>
+ <div class="qglob" id="qglob"></div>
+ <h2 style="margin-top:22px">All mission parameters</h2>
+ <p class="sub">Every setting in the mission. Change a value and the plot updates as you type. Codes ending in a digit belong to one mission phase. Pink rows are changed; “sim” marks settings the simulator uses.</p>
+ <div class="tools">
+  <label for="q">Search<input id="q" type="search" placeholder="code or meaning, e.g. DTD or park"></label>
+  <label for="show">Show<select id="show"><option value="all">All settings</option><option value="used">Used by the simulator</option><option value="changed">Changed only</option></select></label>
+  <button id="resetall" type="button">Undo all changes</button>
+ </div>
+ <div class="scroll"><table class="stack" id="ptab"></table></div>
+</aside>
+</main>
+<div class="wrap">
+
+<section id="save">
+ <h2>Save as a new mission file</h2>
+ <p class="sub">Writes the mission with your changes under a new name. The original file's lines and comments are kept; changed lines get the new value, settings you added go at the end, and a header lists every change.</p>
+ <div class="tools">
+  <label for="newname" style="flex:1 1 320px">New file name<input id="newname" type="text" spellcheck="false"></label>
+  <button id="savebtn" class="pri" type="button">Save as new mission file</button>
+  <button id="copybtn" type="button">Copy text</button>
+ </div>
+ <p id="status"></p>
+ <details><summary>Preview the new mission file</summary><textarea id="preview" readonly></textarea></details>
+</section>
+<p class="note" style="margin:16px 0 32px">Follows the mission logic in the ALAMO/S2-H User's Manual v3.6, as a kinematic model, not the firmware. The float sinks at the descent speed you set and rises at ARR. Start: deeper than MTD at the next MTT check, or MTS runs out. Then the diagnostic dive (DDP or DDS, DDF, DDC; skipped with DDB 1). Each cycle: descend start stage to DSD or DST, fall pump DFT, calibration wait DCT, DCA seeks each followed by DSW; deeper than MDS goes straight to ascent. Park ends at PTD if set, else the next PTH hour, else after PTO, and a park seek's PSW wait is never cut short. PFM 1 falls to PFD within PFT. Ascent to ASD, then SSP, air assist, GPS, SPT, Iridium and a second GPS, capped by SST. Not modelled: buoyancy, energy, currents, ice avoidance, failed GPS or Iridium, beacon mode. Where firmware 10.x differs from the manual (CST 1/2/3, DDB, SST), the page follows the firmware file.</p>
+</div>
+
+<script>
+window.addEventListener("error",e=>{if(/ResizeObserver/.test(String(e.message))) return;const w=document.getElementById("warns");if(w) w.innerHTML="<li>The page hit a script error ("+String(e.message).replace(/[<>&]/g,"")+"). Try a current Chrome, Edge or Firefox.</li>";});
+</script>
+<script>
+{
+/* ---------------------------------------------------------------- reference data */
+const SECTIONS=["Mission","Profile and CTD","Data encoding","Descent","Park / drift","Ascent","Surface","Motion sensor","Ice avoidance","Calibration (factory)","Other"];
+// [code, meaning, manual default, [min,max] range from the manual]. Source: ALAMO/S2-H User's Manual v3.6 (MRV, 2017),
+// except entries marked "not in the v3.6 manual", which come from newer firmware's mission files and MIC 0 output.
+const M=(s,list)=>list.map(([c,m,d,r])=>[c,{s,m,d,r}]);
+const MEANING=Object.fromEntries([
+...M("Mission",[
+ ["SSN","float serial number"],["MSN","mission (dive) number; goes up by one at each new dive, 0 = diagnostic dive","0"],
+ ["MPS","mission phase now running (the phase the mission starts in)","0",[0,2]],["MPC","cycles done in the current phase; reset to 0 when a new phase loads","0"],
+ ["MNM","number of dive cycles to run in this phase, then load phase MNS. A next phase with MNM 0 isn't loaded: an error is logged and the current phase continues","",[0,50000]],
+ ["MNS","phase to load after this phase's MNM cycles","",[0,2]],
+ ["MDS","maximum depth: checked after the descent fall stage; deeper than this during the calibration stage, the float goes straight to ascent","2000 (ALTO, as S2-H)",[0,3000]],
+ ["MTC","check the start trigger depth before starting (1 = on)","1"],
+ ["MTD","start trigger: the mission starts once the float is deeper than this","10",[0,2000]],
+ ["MTT","sleep between depth checks while waiting for the start trigger","30000 ms",[0,36000000]],
+ ["MTS","start-up timeout: if MTD isn't reached by then, the float starts the diagnostic dive and mission by itself","86400 s (24 h)",[0,36000000]],
+ ["APT","send the mission parameters automatically at the surface (1 = on)","1"],
+ ["BTM","Bluetooth on while waiting for the start trigger (1 = on)","1"],
+ ["DDB","skip the diagnostic dive (1 = skip); not in the v3.6 manual"],
+ ["PNC","minimum allowed case pressure; not in the v3.6 manual"],["PXC","maximum allowed case pressure; not in the v3.6 manual"]]),
+...M("Profile and CTD",[
+ ["CPS","CTD profile on ascent (1 = on)","1"],["CMS","CTD sensor profiling on/off, sent straight to the sensor","1"],
+ ["CST","CTD sampling type. Firmware 10.x: 1 = bin-average, 2 = raw, 3 = both. The v3.6 manual (older firmware) uses 0 = bin-average, 1 = raw","1"],
+ ["CSP","raw-mode sampling period","1000 ms",[0,86400000]],
+ ["CPB","bin period lower boundary: deepest pressure of this period","2000 / 1000 / 300 dbar",[0,65535]],
+ ["CPN","bin period bin size, in dbar/10 for RBR sensors (20 = 2.0 dbar); 0 = unbinned","",[0,65535]],
+ ["CPP","bin period sampling rate (ms for RBR, dbar for Seabird)","",[0,65000]],
+ ["CRD","raw samples are also returned from this pressure up (bin-average mode only)","50 dbar",[0,3000]],
+ ["CRS","how many raw samples to return from CRD up; 0 = none","0",[0,2000]],
+ ["CTF","profile cut-off pressure; the manual says only Seabird sensors use it","2 dbar",[0,1000]],
+ ["CTL","CTD reset lower limit: the sensor resets if the surface pressure is outside CTL to CTU","0 dbar"],
+ ["CTU","CTD reset upper limit","2 dbar"],
+ ["CTC","return the RBR CTD's internal temperature with the profile (1 = on)","0"],
+ ["PPE","salinity post-processing (0 = off, 2 = raw and processed); not in the v3.6 manual"],
+ ["PPC0","post-processing thermal lag time constant; not in the v3.6 manual"],["PPC1","post-processing thermal lag amplitude; not in the v3.6 manual"],
+ ["PPC2","post-processing temperature time delay; not in the v3.6 manual"],["PPC3","post-processing conductivity-temperature coefficient; not in the v3.6 manual"]]),
+...M("Data encoding",[
+ ["XAS","profile compacting algorithm (1 = difference, 2 = curvature)","2"],
+ ["GAP","profile pressure gain","25"],["OFP","profile pressure offset","10"],["GAT","profile temperature gain","1000"],["OFT","profile temperature offset","5"],
+ ["GAS","profile salinity gain","1000"],["OFS","profile salinity offset","1"],["GSP","surface pressure gain","25"],["OSP","surface pressure offset","10"],
+ ["GST","surface temperature gain","1000"],["OST","surface temperature offset","5"],["GSS","surface salinity gain","1000"],["OSS","surface salinity offset","1"],
+ ["SGS","extra sensor gain (sensor 0 = PAR)","1000"],["SOS","extra sensor offset (sensor 0 = PAR)","5"]]),
+...M("Descent",[
+ ["DNS","descents done (counter)","0"],
+ ["DTD","target park pressure","300 dbar",[0,3000]],
+ ["DSD","start stage: sink with the oil valve open until deeper than this (or DST runs out), then start the fall pump. Usually equal to DTD","20 dbar",[0,2000]],
+ ["DST","start stage timeout: go to the fall stage after this even if DSD isn't reached","1200 s",[0,36000]],
+ ["DFT","fall stage: pump time to reach the target depth; the seek algorithm adjusts it for the next dive","85 s",[0,36000]],
+ ["DCT","calibration stage: wait this long after the fall pump before seeking","10800 s",[0,36000]],
+ ["DCM","calibration (seek) on: 1 = seek DCA times after DCT; 0 = just wait DCT then park","1"],
+ ["DAL","depth adjustment algorithm (0 = cal, 1 = seek)","1"],
+ ["DCA","number of seek (or cal) attempts in the descent","3",[0,10000]],
+ ["DSW","wait after each descent seek, even if the seek didn't move the float","3600 s",[0,36000]],
+ ["DCX","maximum seek pump time","1020 s"],["DCP","shortest seek pump run worth doing","5 s"],["DCF","shortest seek valve opening worth doing","5 s"],
+ ["DUC","seek underdamp control","1.0"],["DPT","seek pump time to move the float 100 m up","5 s"],["DUT","seek valve time to move the float 100 m down","5 s"],
+ ["DPD","seek pump time to stop the float rising","5 s"],["DVT","seek: delay between pressure readings to measure velocity","30 s"],
+ ["DVD","seek: depth the float must pass after a valve event before DFT is adjusted","25 dbar"],["DVW","seek: wait after a valve event before checking DVD","300 s"],
+ ["DRA","fall rate used in the seek calculation when the valve opens to descend (not the sink speed)","20"],
+ ["DRT","seek rate-adjustment timeout, used by the float to track adjustments","0 s"],
+ ["DCR","cal algorithm calibration rate","0 s"],["DCD","cal algorithm depth delta; not in the v3.6 manual"],["DRC","cal algorithm rate calculation; not in the v3.6 manual"],
+ ["DSI","sample interval in the descent; descent timeouts must be multiples of it","5000 ms",[1,36000000]],
+ ["DDT","store a descent sample at least this often","600 s",[0,36000]],["DDD","store a descent sample every this many dbar","20 dbar",[0,2000]],
+ ["DDS","diagnostic dive: start the return pump after this long if DDP isn't reached","3600 s",[0,36000]],
+ ["DDP","diagnostic dive: start the return pump at this pressure","100 dbar",[0,2000]],
+ ["DDF","diagnostic dive: return pump time","300 s",[0,36000]],
+ ["DDC","diagnostic dive: wait after the pump","0 s",[0,36000]],
+ ["PFR","oil pump flow rate, used by the cal algorithm","19 cc/min"],["PFC","oil volume per dbar, used by the cal algorithm","0.016 cc/dbar"]]),
+...M("Park / drift",[
+ ["PNS","parks done (counter)","0"],
+ ["PTO","park length. PTH or PTD override it","0 s",[0,864000]],
+ ["PTH","leave park at the next of these UTC hours (bit h = hour h, 4096 = 12:00). Overrides PTO","0",[0,16777215]],
+ ["PTD","leave park at this date and time (YYYYMMDD HHMMSS), once; then reset to 0. Overrides PTH and PTO","0"],
+ ["PSI","park sampling interval","600000 ms",[1,36000000]],["PSA","park sample mode (0 = average, 1 = raw)","0"],
+ ["PSS","park sampling scheme (which sensors); not in the v3.6 manual"],
+ ["PDT","store a park sample every this long (a multiple of PSI)","3600 s",[0,36000]],
+ ["PFM","after park, fall to PFD before profiling (1 = on)","0"],
+ ["PFD","pressure to fall to before profiling (PFM 1)","0 dbar",[0,2000]],
+ ["PFT","safety timeout for the fall to PFD","3600 s",[1,36000]],
+ ["PFV","valve time for the fall; above 0 it replaces the time calculated from PFD","0 s",[0,36000]],
+ ["PSM","seek back to park pressure while parked (1 = on)","1"],
+ ["PST","park seek interval","3600 s",[0,36000]],["PSD","seek early if the float drifts this far from park pressure","100 dbar",[0,2000]],
+ ["PSV","park seek: delay between pressure readings to measure velocity","30 s"],
+ ["PSW","wait after each park seek; PTO and PTH don't cut it short","1300 s",[0,36000]]]),
+...M("Ascent",[
+ ["ASN","ascents done (counter)","0"],
+ ["ARR","target rise rate: the pump cycles on/off while the float rises slower than this","10 cm/s",[1,20]],
+ ["ARC","rise rate calculation adjustment (value/10)","1.4 RBR, 4.5 Seabird"],
+ ["APS","first pump run to start rising; not in the v3.6 manual"],
+ ["APN","pump on time per ascent pump cycle (multiple of ASI)","10 s",[0,36000]],["APF","pump off time per ascent pump cycle (multiple of ASI)","10 s",[0,36000]],
+ ["APM","maximum oil pump time on ascent; don't change","2400 s (ALTO, as S2-H)"],
+ ["ASD","surface reached: the Surface state starts above this pressure","2 dbar",[0,2000]],
+ ["AHD","stall check: if the float is below ASD + AHD it checks its rise rate","10 dbar"],["AHR","stall check rise rate (value/10)","1.0 cm/s"],
+ ["ASI","sample interval in the ascent","1000 ms",[1000,36000000]],
+ ["ADT","store an ascent sample at least this often","600 s",[0,36000]],["ADD","store an ascent sample every this many dbar","10 dbar",[0,2000]]]),
+...M("Surface",[
+ ["SFN","surfacings done (counter)","0"],
+ ["SSP","at the surface, keep profiling and run the oil pump this long first","20 s",[0,36000]],
+ ["SAM","air bladder assist at the surface (1 = on)","1"],
+ ["SAO","air assist timeout; don't change","1080 s (ALTO, as S2-H)"],["SAP","air assist maximum timeout; don't change","1200 s (ALTO, as S2-H)"],
+ ["SAN","air assist minimum pressure (value/10 psi)","6.5 psi"],["SAX","air assist maximum pressure (value/10 psi)","7.5 psi"],
+ ["SGT","GPS timeout, used twice per surfacing (before and after Iridium)","15 min",[0,50]],
+ ["SPT","collect surface CTD samples this long after the air assist","600 s",[0,36000]],
+ ["SSI","surface sample interval","5000 ms",[1,36000000]],["SDS","store a surface sample every this long","600 s",[0,36000]],
+ ["SET","Iridium send/receive timeout; 0 = no satellite","15 min",[0,255]],
+ ["SST","maximum time at the surface; not in the v3.6 manual"],["SSA","surface sample averaging; not in the v3.6 manual"],
+ ["SDC","surface pressure compensation added to sensor readings","-10 dbar"],
+ ["SBM","beacon mode: the float sends GPS and listens for commands every SBT until told to stop by a remote command (1 = on)","0"],
+ ["SBT","beacon interval","300 s"]]),
+...M("Motion sensor",[
+ ["MAM","states that collect motion data (1 surface, 2 descent, 4 park, 8 ascent)","0"],["MAP","time between motion storage intervals","600 s"],
+ ["MAT","motion sampling intervals and duration (stores about 5 min at most)","1 × 300 s"],
+ ["ACA","accelerometer scale (g)","2"],["ACG","gyroscope scale (deg/s)","250"],["ACR","accelerometer sample rate (Hz)","4"]]),
+...M("Ice avoidance",[
+ ["ICM","ice mode (0 = off, 1 = min temp, 2 = mean temp, 3 = median temp)","0"],["IMM","winter months mask (bit 0 = January)","0"],
+ ["ICA","surface attempts in surface search (summer/winter)","10"],["ICB","cycles between surface search attempts","1"],
+ ["ICN","ice temperature window: shallowest pressure","20 dbar"],["ICX","ice temperature window: deepest pressure","40 dbar"],
+ ["ICS","ice temperature sample interval","30 s"],["ICT","ice temperature threshold (value/100 °C)","-1.65 °C"],
+ ["ICD","surface search hold pressure","50 dbar"],["ICO","surface search hold valve time","1 s"],["ICR","surface search hold time","120 min"],
+ ["ICG","seek during the surface search hold (1 = on)","0"],["IMT","urgency: queued-message percentage","70 %"],
+ ["ILT","urgency: days since last transmit","180 d"],["IUE","urgency exit (0 = send all, 1 = threshold)","0"],
+ ["ISS","surface search mode (0 off, 1 always, 2 urgency)","2"],["ISM","surface search test (0 depth, 1 GPS, 2 salinity)","1"],
+ ["IST","surface search salinity threshold (value/100 PSU)","0.2 PSU"],["ISO","surface search timeout","180 s"],
+ ["ISP","profile on later surface attempts (1 = on)","0"],["ICF","ice-free cycles mask","0"],["ICW","ice freeze cycles mask","0"],
+ ["ISA","ice descent seek attempts; not in the v3.6 manual"],["ISD","ice descent seek pressure delta; not in the v3.6 manual"],
+ ["ISV","ice descent seek velocity timeout; not in the v3.6 manual"],["ISW","ice descent seek wait; not in the v3.6 manual"],["IAT","ice descent seek timeout; not in the v3.6 manual"]]),
+...M("Calibration (factory)",[
+ ["PBL","battery ADC count at 12 V"],["PBH","battery ADC count at 14 V"],["PP0","oil pump current ADC at 0 mA"],["PP1","oil pump current ADC at 1000 mA"],
+ ["PVL","12 V rail ADC at 12 V"],["PVH","12 V rail ADC at 14 V"],["PV0","case vacuum ADC at 0 inHg"],["PV5","case vacuum ADC at 5 inHg"],
+ ["PC0","12 V current ADC at 0 mA"],["PC1","12 V current ADC at 1000 mA"]])
+]);
+const PHASED=new Set(["MNS","MNM","DTD","DCT","DFT","DSD","DST","PFM","PFD","PFT","PFV","PTH","PTO"]);
+const TABLED=new Set(["CPB","CPN","CPP"]);
+const DEFAULT_UNITS={PTO:"sec",PTD:"",PSI:"msec",DCT:"sec",PFT:"sec",SST:"sec",DRA:"dbar/sec",ASD:"dBar",DFT:"sec",DST:"sec",DSW:"sec",PST:"sec",PSW:"sec",SSP:"sec",SAO:"sec",SPT:"sec",DDS:"sec",DDF:"sec",DDC:"sec",MTT:"msec"};
+// settings the simulator reads -> the value it uses when the mission leaves one out (manual defaults)
+const SIM_USES={MPS:"0",MNM:"1",MNS:"same phase",MDS:"2000",MTC:"1",MTD:"10",MTT:"30000",MTS:"86400",DDB:"0",DDS:"3600",DDP:"100",DDF:"300",DDC:"0",
+ DTD:"300",DSD:"20",DST:"1200",DFT:"85",DCT:"10800",DCM:"1",DCA:"3",DSW:"3600",PTO:"0",PTH:"0",PTD:"0",PSM:"1",PST:"3600",PSW:"1300",PSI:"600000",PDT:"3600",
+ PFM:"0",PFD:"0",PFT:"3600",ARR:"10",ASD:"2",SSP:"20",SAM:"1",SAO:"1080",SGT:"15",SPT:"600",SET:"15",SST:"no limit",
+ CPS:"1",CST:"1",CTF:"2",CSP:"1000",CPB:"",CPN:"",CPP:"",CRD:"50",CRS:"0",DDD:"20",DDT:"600",ADD:"10",ADT:"600",DSI:"5000",ASI:"1000",SSI:"5000",SDS:"600"};
+const ADDABLE=["MDS","SST","MTD","MTT","MTS","DDS","DDP","DDF","DCM","DCA","DSW","PSM","PST","PSW","ARR","ASD","SSP","SAO","SGT","SPT","SET","PSI","PDT","CTF","CPS","CST"];
+
+const EXAMPLE=`;==========================================================================
+; Example mission (sample for trying the simulator, not a deployed mission)
+;==========================================================================
+MIC 99          ;               reset all commands to default
+MDS 2100        ; [dBar]        bailout pressure
+MTD 10          ; [dBar]        start-of-mission trigger pressure
+MTS 10800       ; [sec]         startup time-out
+APT 1           ;               auto-transmit mission parameters enable
+CPS 1           ;               CTD profile enable
+CSP 1000        ; [msec]        CTD continuous sampling period
+CST 1           ;               CTD sampling mode (1=bin-average, 2=raw, 3=both)
+CTF 1           ; [dBar]        CTD profile cut-off pressure
+CPB 1 2310      ; [dBar]        CTD period#1 lower boundary
+CPB 2 1010      ; [dBar]        CTD period#2 lower boundary
+CPB 3 310       ; [dBar]        CTD period#3 lower boundary
+CPN 1 20        ; [dBar/10]     CTD period#1 bin size
+CPN 2 20        ; [dBar/10]     CTD period#2 bin size
+CPN 3 10        ; [dBar/10]     CTD period#3 bin size
+CPP 1 1000      ; [msec]        CTD period#1 sampling period
+CPP 2 1000      ; [msec]        CTD period#2 sampling period
+CPP 3 1000      ; [msec]        CTD period#3 sampling period
+MPS 0           ;               initial mission phase
+MNS 0 1         ;               next phase index
+MNM 0 2         ;               number of dive cycles for phase
+DTD 0 200       ; [dBar]        target drift/park pressure
+DCT 0 7200      ; [sec]         duration to wait after first pump on descent
+PFM 0 0         ;               fall-to-profile mode
+PFD 0 500       ; [dBar]        fall-to-profile target pressure
+PFT 0 3600      ; [sec]         fall-to-profile timeout
+PTH 0 0         ;               start-of-profile trigger - hour of day
+PTO 0 3600      ; [sec]         start-of-profile trigger - elapsed time at park
+MNS 1 2         ;               next phase index
+MNM 1 3         ;               number of dive cycles for phase
+DTD 1 1000      ; [dBar]        target drift/park pressure
+DCT 1 21600     ; [sec]         duration to wait after first pump on descent
+PFM 1 1         ;               fall-to-profile mode
+PFD 1 2000      ; [dBar]        fall-to-profile target pressure
+PFT 1 10800     ; [sec]         fall-to-profile timeout
+PTH 1 0         ;               start-of-profile trigger - hour of day
+PTO 1 43200     ; [sec]         start-of-profile trigger - elapsed time at park
+MNS 2 2         ;               next phase index
+MNM 2 999       ;               number of dive cycles for phase
+DTD 2 1000      ; [dBar]        target drift/park pressure
+DCT 2 21600     ; [sec]         duration to wait after first pump on descent
+PFM 2 1         ;               fall-to-profile mode
+PFD 2 2000      ; [dBar]        fall-to-profile target pressure
+PFT 2 10800     ; [sec]         fall-to-profile timeout
+PTH 2 0         ;               start-of-profile trigger - hour of day
+PTO 2 777600    ; [sec]         start-of-profile trigger - elapsed time at park
+ICM 0           ;               ice mode
+DSI 2000        ; [msec]        sample/wakeup interval
+DDT 1800        ; [sec]         store sample data trigger - elapsed duration
+DDD 30          ; [dBar]        store sample data trigger - elapsed pressure
+PSI 3600000     ; [msec]        park/drift sampling interval
+PSA 1           ;               park sample mode
+ASI 20000       ; [msec]        ascent sample interval
+ADT 1800        ; [sec]         store sample data trigger - elapsed-time interval
+ADD 30          ; [dBar]        store sample data trigger - elapsed-pressure interval
+APS 100         ; [sec]         ascent pump time at start (guide: 100 for an ALTO near 2000 m)
+ARR 10          ; [cm/sec]      target rise rate
+SSI 1000        ; [msec]        surface sample interval
+SGT 15          ; [min]         GPS timeout
+SET 30          ; [min]         Iridium timeout
+SPT 300         ; [sec]         surface CTD storage
+SBM 1           ;               surface beacon mode
+`;
+
+/* ---------------------------------------------------------------- state */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S={text:"",name:"",edits:{},opts:{}};   // what is saved
+let mission=null, runNow=null, runOrig=null, view=null;
+const STORE="alto-mission-sim:v1";
+
+/* ---------------------------------------------------------------- the float: ALTO
+   Everything specific to the float type is here (alto_mission_sim.py has the same block, FLOAT).
+   A version for another float type is a copy of this page with its own FLOAT block and file name. */
+const FLOAT={
+  type:"ALTO",
+  rated:2000,       // dbar, rated depth (ALAMO/ALTO piloting guide)
+  maxMDS:2100,      // dbar, deepest MDS allowed: up to 2100 for an ALTO (WHOI float group)
+  apmDefault:2400,  // s, maximum ascent pump time (manual v3.6 S2-H default; what ALTO missions use)
+  apsRec:100,       // s, first ascent pump MRV recommends for an ALTO near 2000 m (piloting guide)
+};
+
+/* ---------------------------------------------------------------- parsing */
+function splitKey(key){
+  const base=key.replace(/\d+$/,""), idx=key.slice(base.length);
+  if(idx && (PHASED.has(base)||TABLED.has(base))) return {base,idx};
+  return {base:key,idx:""};
+}
+function parseMission(text){
+  text=text.replace(/\r/g,"");
+  const params=new Map(), lines=text.split("\n");
+  let format="command";
+  const t=text.trimStart();
+  if(t.startsWith("{")) format="json";
+  else if(/\(MNM\d*\)\s*=/.test(text)) format="mic";
+  const meta={version:(text.match(/Version\s+([\d.]+)/)||[])[1]||"",serial:""};
+  const put=(key,value,unit,comment,line)=>{const {base,idx}=splitKey(key);params.set(key,{key,base,idx,value:String(value),unit:unit||"",comment:comment||"",line});};
+  if(format==="json"){
+    const doc=JSON.parse(text);
+    for(const [k,e] of Object.entries(doc.parameters||{})) put(k,"value" in e?e.value:e.text,e.unit,e.name,-1);
+    for(const [label,v] of Object.entries(doc.other||{})){
+      const m=label.match(/\((CP[BNP])\)\s*\((\d+)\)/); if(!m) continue;
+      let num=parseFloat(v); if(m[1]==="CPN") num=Math.round(num*10);
+      put(m[1]+m[2],num,m[1]==="CPN"?"dBar/10":(String(v).split(/\s+/)[1]||""),"",-1);
+    }
+    meta.serial=String(doc.serial||"");
+  } else if(format==="mic"){
+    for(const raw of lines){
+      const m=raw.match(/^\s*([^=]*?)\(([A-Z]{3}\d*)\)\s*(?:\((\d+)\))?\s*=\s*(.*?)\s*$/); if(!m) continue;
+      let [,name,code,tix,val]=m, unit="";
+      const n=val.match(/^(-?[\d.]+)\s+(\S.*)$/); if(n&&!/^0x/i.test(val)){val=n[1];unit=n[2];}
+      let key=code;
+      if(tix&&TABLED.has(code)){key=code+tix; if(code==="CPN"){val=String(Math.round(parseFloat(val)*10));unit="dBar/10";}}
+      put(key,val,unit,name.trim().replace(/_/g," "),-1);
+      if(code==="SSN") meta.serial=val;
+    }
+  } else {
+    lines.forEach((raw,i)=>{
+      const si=raw.indexOf(";"), body=si<0?raw:raw.slice(0,si), comment=si<0?"":raw.slice(si+1);
+      const parts=body.trim().split(/\s+/).filter(Boolean);
+      if(!parts.length||!/^[A-Za-z]{3}$/.test(parts[0])) return;
+      const code=parts[0].toUpperCase(); if(code==="MIC"||code==="XFS") return;
+      let args=parts.slice(1), key=code;
+      if(PHASED.has(code)||TABLED.has(code)){if(args.length!==2) return; key=code+args[0];args=args.slice(1);} // e.g. DST 750 without its phase: not a valid command, so not simulated
+      if((code==="PTD"||code==="MAT")&&args.length===2) args=[args.join(" ")];
+      if(args.length!==1) return;
+      const um=comment.match(/^\s*\[([^\]]+)\]\s*(.*)$/);
+      put(key,args[0],um?um[1].trim():"",(um?um[2]:comment).trim(),i);
+    });
+  }
+  if(!params.size) throw new Error("no mission settings found in this file");
+  return {params,lines,format,meta};
+}
+function num(v){
+  if(v==null) return undefined;
+  v=String(v).trim(); if(v==="") return undefined;
+  if(/^0x[0-9a-f]+$/i.test(v)) return parseInt(v,16);
+  const e=v.match(/\((-?\d+)\)\s*$/); if(e) return +e[1];
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?(\s|$)/.test(v)) return undefined; // "2l00" is not 2: the float rejects it
+  const n=parseFloat(v); return isNaN(n)?undefined:n;
+}
+
+/* ---------------------------------------------------------------- model */
+function model(useEdits,sensor){
+  const val=key=>{ if(useEdits&&key in S.edits) return S.edits[key]; const p=mission.params.get(key); return p?p.value:undefined; };
+  const get=(code,ph,def)=>{
+    for(const k of (ph!=null?[code+ph]:[]).concat([code])){ const n=num(val(k)); if(n!==undefined) return n; }
+    return def;
+  };
+  const keys=new Set([...mission.params.keys(),...(useEdits?Object.keys(S.edits):[])]);
+  const phases=[...keys].filter(k=>/^MNM\d+$/.test(k)).map(k=>+k.slice(3)).filter(p=>p>=0&&p<=2).sort((a,b)=>a-b);
+  const div=sensor==="seabird"?1:10;                 // CPN is dbar/10 for RBR sensors, dbar for Seabird
+  const table=()=>{
+    const out=[];
+    for(let i=1;i<10;i++){ const b=get("CPB"+i); if(b===undefined) continue; out.push({bound:b,bin:(get("CPN"+i)||0)/div,per:get("CPP"+i)||1000}); }
+    return out.sort((a,b)=>b.bound-a.bound);
+  };
+  return {get,phases,table,val,keys,sensor};
+}
+// CTD profile from `bottom` to the top of the profile, as records per zone.
+// CST: 2 = raw, 3 = raw and bins (firmware 10.x); 0 or 1 = bin-average (1 in 10.x; 0 in the v3.6 manual).
+function zones(m,bottom,up,o){
+  const {get}=m; if(!get("CPS",null,1)) return [];
+  const top=(o&&o.sensor==="seabird")?get("CTF",null,2):0;   // the manual: only Seabird uses CTF
+  if(bottom<=top) return [];
+  const tab=m.table(), cst=get("CST",null,1), out=[];
+  const rawZone=()=>{const per=get("CSP",null,1000)/1000;return {deep:bottom,shallow:top,bin:0,n:Math.floor((bottom-top)/up/per),label:`raw every ${per} s`};};
+  if(cst===2||!tab.length) return [rawZone()];
+  tab.forEach((r,i)=>{
+    const lo=i+1<tab.length?tab[i+1].bound:top, deep=Math.min(bottom,r.bound), shallow=Math.max(lo,top);
+    if(deep<=shallow) return;
+    const span=deep-shallow;
+    out.push(r.bin>0?{deep,shallow,bin:r.bin,n:Math.floor(span/r.bin),label:`${r.bin} dbar bins`}
+                    :{deep,shallow,bin:0,n:Math.floor(span/up/(r.per/1000)),label:`unbinned, every ${r.per/1000} s`});
+  });
+  if(cst===3) out.push({...rawZone(),label:"plus raw samples",extra:true});
+  const crd=get("CRD",null,50), crs=get("CRS",null,0);
+  if(crs>0&&crd>top){
+    const deep=Math.min(crd,bottom), per=get("CSP",null,1000)/1000;
+    out.push({deep,shallow:top,bin:0,n:Math.min(crs,Math.floor((deep-top)/up/per)),label:`raw from CRD ${crd} (up to CRS ${crs})`,extra:true});
+  }
+  return out;
+}
+/* ---------------------------------------------------------------- simulation
+   Follows the mission state chapter of the ALAMO/S2-H User's Manual v3.6:
+   start trigger (MTD checked every MTT, or MTS) -> diagnostic dive -> cycles of
+   Descend (start stage DSD/DST, fall pump DFT, calibration wait DCT, DCA seeks with DSW waits; MDS bailout)
+   -> Park (PTD, else next PTH hour, else PTO; park seeks every PST each followed by PSW, not cut short)
+   -> optional fall to PFD (PFM, PFT) -> Ascend at ARR to ASD
+   -> Surface (SSP, air assist, GPS, SPT, Iridium, GPS) -> next cycle. Phases chain through MNM/MNS. */
+function nextMaskedHour(t,mask){
+  let c=Math.floor(t/3600)*3600+3600;
+  for(let i=0;i<48;i++){ if((mask>>new Date(c*1000).getUTCHours())&1) return c; c+=3600; }
+  return t;
+}
+function parsePTD(v){
+  const m=String(v||"").match(/^(\d{4})(\d{2})(\d{2})\s+(\d{2})(\d{2})(\d{2})$/);
+  return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])/1000:0;
+}
+function simulate(m,o){
+  const {get,phases}=m, ev=[], cycles=[], warns=[];
+  let t=o.t0, depth=0, mov=null;           // mov: {to, v, kind, note} = where the float is drifting to
+  const log=(kind,note="")=>ev.push({t,d:depth,kind,note});
+  const v=Math.max(o.down,0.01)/100, up=Math.max(get("ARR",null,10),0.01)/100;
+  const go=(to,speed,kind,note)=>{mov=(Math.abs(to-depth)<1e-9)?null:{to,v:speed,kind,note};};
+  // let dt seconds pass while the float keeps moving toward mov.to (logs the moment it arrives)
+  const pass=dt=>{
+    if(dt<=0) return;
+    if(mov){
+      const need=Math.abs(mov.to-depth)/mov.v;
+      if(need<=dt){t+=need;depth=mov.to;log(mov.kind,mov.note);dt-=need;mov=null;}
+      else{depth+=Math.sign(mov.to-depth)*mov.v*dt;t+=dt;return;}
+    }
+    t+=dt;
+  };
+  const timeTo=d=>{ if(depth>=d) return 0; if(!mov||mov.to<d) return Infinity; return (d-depth)/mov.v; };
+  const stage=(dt,kind,note)=>{pass(dt);log(kind,note);};
+  const mds=get("MDS",null,2000), asd=get("ASD",null,2);
+  if(!phases.length){warns.push("the mission has no MNM settings, so there are no dive cycles");return {ev,cycles,warns,down:v,up};}
+
+  // surface sequence shared by the diagnostic dive and every cycle
+  const surface=c=>{
+    const sst=get("SST",null,0)||Infinity, t0=t;
+    const steps=[["SSP",get("SSP",null,20),"profiling and pumping at the surface (SSP)"],
+      ["air",get("SAM",null,1)?Math.min(o.air*60,get("SAO",null,1080)):0,"air bladder assist"],
+      ["gps",Math.min(o.gps,get("SGT",null,15))*60,"GPS fix"],
+      ["SPT",get("SPT",null,600),"surface CTD samples (SPT)"],
+      ["tx",Math.min(o.tx,get("SET",null,15))*60,"Iridium"],
+      ["gps2",Math.min(o.gps,get("SGT",null,15))*60,"second GPS fix"]];
+    for(const [k,dt,label] of steps){
+      const left=sst-(t-t0); if(left<=0){c.notes.push(`surface stay cut off by SST ${get("SST")} s`);break;}
+      if(dt>0) stage(Math.min(dt,left),"surf-"+k,label);
+    }
+  };
+
+  // ---- start of mission
+  log("power-up","built-in test, then waiting for the start trigger");
+  const mts=get("MTS",null,86400), mtd=get("MTD",null,10), mtt=Math.max(get("MTT",null,30000)/1000,1);
+  if(o.mode==="timeout"||!get("MTC",null,1)){stage(mts,"mission-start",`MTS ${mts} s ran out: diagnostic dive and mission start`);}
+  else{
+    go(mtd+0.5,v,"at-trigger",`deeper than MTD ${mtd} dbar`);
+    const reach=timeTo(mtd+0.5); pass(reach);
+    const wait=Math.ceil((t-o.t0)/mtt)*mtt-(t-o.t0); mov=null;
+    stage(wait,"mission-start",`depth check (every MTT ${mtt} s) sees MTD ${mtd} dbar: diagnostic dive and mission start`);
+  }
+  // ---- diagnostic dive (mission 0)
+  if(get("DDB",null,0)!==1){
+    const c={n:0,phase:-1,mpc:0,start:t,notes:[],diag:true};
+    const ddp=get("DDP",null,100), dds=get("DDS",null,3600);
+    go(Math.max(ddp,depth),v,"diag-ddp",`reached DDP ${ddp} dbar`);
+    stage(Math.min(timeTo(ddp),dds),"diag-pump-on",timeTo(ddp)<=dds?`DDP ${ddp} dbar: return pump on`:`DDS ${dds} s: return pump on`);
+    mov=null; stage(get("DDF",null,300),"diag-pump-off","return pump (DDF) done");
+    if(get("DDC",null,0)) stage(get("DDC"),"diag-wait","DDC wait");
+    c.park=depth;c.prof=depth;c.parkS=0;c.parkN=0;c.zones=[];c.ctd=0;
+    go(0,up,"surfaced","diagnostic dive back at the surface"); pass(Math.abs(depth)/up); depth=0;
+    c.surf=t; surface(c); c.end=t; cycles.push(c);
+  }
+
+  // ---- dive cycles
+  const tEnd=o.t0+o.days*86400;
+  let phase=get("MPS",null,0); if(!phases.includes(phase)){warns.push(`MPS ${phase} has no phase settings: starting in phase ${phases[0]}`);phase=phases[0];}
+  let mpc=0,n=0,ptdUsed=false;
+  while(t<tEnd&&n<50000){
+    if(mpc>=get("MNM",phase,1)){
+      const nxt=get("MNS",phase,phase);
+      if(!phases.includes(nxt)||get("MNM",nxt,0)===0){
+        if(!warns.some(w=>w.startsWith(`phase ${nxt}`))) warns.push(`phase ${nxt} can't be loaded (${phases.includes(nxt)?"MNM is 0":"no settings"}): the float logs an error and keeps running phase ${phase}`);
+        mpc=0;
+      } else {log("phase-change",`phase ${phase} done after ${mpc} cycles, loading phase ${nxt}`);phase=nxt;mpc=0;}
+    }
+    n++;mpc++;
+    const c={n,phase,mpc,start:t,notes:[],stages:{}};
+    const st0=t;
+    log("descend",`dive ${n}: phase ${phase}, cycle ${mpc}`);
+    // Descend: start stage
+    const dtd=get("DTD",phase,300), dsd=get("DSD",phase,20), dst=get("DST",phase,1200);
+    go(dtd,v,"at-park",`reached park pressure ${dtd} dbar`);
+    const tStart=Math.min(timeTo(dsd),dst);
+    stage(tStart,"start-stage",timeTo(dsd)<=0?`DSD ${dsd} dbar passed: fall pump on`:(tStart>=dst?`DST ${dst} s ran out: fall pump on`:`DSD ${dsd} dbar passed: fall pump on`));
+    // fall stage
+    stage(get("DFT",phase,85),"fall-stage",`fall pump (DFT ${get("DFT",phase,85)} s) done`);
+    // calibration stage + seeks, with the MDS check
+    let bail=false;
+    const calib=get("DCT",phase,10800), seeks=get("DCM",null,1)?get("DCA",null,3):0, dsw=get("DSW",null,3600);
+    const calTotal=calib+seeks*dsw;
+    if(timeTo(mds)<calTotal&&dtd>mds){
+      pass(timeTo(mds));log("bailout",`deeper than MDS ${mds} dbar: straight to ascent`);bail=true;mov=null;
+      c.notes.push(`DTD${phase} ${dtd} is deeper than MDS ${mds}: the float bails out to ascent at MDS`);
+    } else {
+      stage(calib,"calibration",`calibration wait (DCT ${calib} s) done`);
+      for(let k=1;k<=seeks;k++) stage(dsw,"seek",`descent seek ${k} of ${seeks} + DSW wait`);
+    }
+    c.stages.descend=t-st0;
+    if(mov&&!bail) c.notes.push(`still sinking at the end of the descent (${Math.round(depth)} of ${dtd} dbar): the descent speed is too slow for these timeouts`);
+    // Park
+    c.park=depth; const p0=t;
+    if(!bail){
+      const pto=get("PTO",phase,0), mask=get("PTH",phase,0)||0, ptd=parsePTD(m.val("PTD"));
+      let end,why;
+      if(ptd&&!ptdUsed&&ptd>t){end=ptd;why="PTD date/time";ptdUsed=true;}
+      else if(mask){end=nextMaskedHour(t,mask);why=`PTH${phase} hour`;}
+      else {end=t+pto;why=`PTO${phase} ${pto} s`;}
+      let seekN=0;
+      if(get("PSM",null,1)&&get("PST",null,3600)>0){
+        const pst=get("PST",null,3600), psw=get("PSW",null,1300);
+        for(let s=t+pst;s<end&&seekN<10000;s+=pst){seekN++;if(s+psw>end){end=s+psw;why+=", then the last park seek's PSW wait";}}
+      }
+      c.parkSeeks=seekN;
+      stage(end-t,"park-end",`left park (${why}); ${seekN} park seeks`);
+    }
+    c.parkS=t-p0; c.park=Math.min(c.park,depth)||depth;
+    const psi=get("PSI",null,600000)/1000; c.parkN=psi>0?Math.floor(c.parkS/psi):0;
+    // optional fall to profile pressure
+    const pfd=get("PFD",phase,0);
+    if(!bail&&get("PFM",phase,0)===1&&pfd>depth){
+      const pft=get("PFT",phase,3600), hit=pfd>=mds, tgt=hit?mds:pfd;
+      go(tgt,v,"at-profile-depth",`reached profile pressure ${pfd} dbar`);
+      const need=timeTo(tgt);
+      if(hit&&need<=pft){pass(need);log("bailout",`deeper than MDS ${mds} dbar during the fall to PFD${phase}: straight to ascent`);c.notes.push(`PFD${phase} ${pfd} is not shallower than MDS ${mds}: the fall bails out at MDS`);}
+      else if(need>pft){pass(pft);log("fall-timeout",`PFT${phase} ${pft} s ran out at ${Math.round(depth)} dbar`);c.notes.push(`PFD${phase} ${pfd} not reached within PFT${phase} ${pft} s: profile from ${Math.round(depth)} dbar`);}
+      else pass(need);
+      mov=null;
+    }
+    mov=null;
+    c.prof=depth; c.zones=zones(m,c.prof,up,o); c.ctd=c.zones.reduce((s,z)=>s+z.n,0);
+    // Ascend
+    const a0=t; go(Math.min(asd,depth),up,"surfaced",""); pass(Math.abs(depth-Math.min(asd,depth))/up+1e-9);
+    depth=0; const last=ev[ev.length-1]; last.d=0; last.kind="surfaced"; last.note=`profile ${Math.round(c.prof)} dbar to the surface, about ${c.ctd} CTD records`;
+    c.stages.ascend=t-a0; c.surf=t;
+    surface(c);
+    c.end=t; cycles.push(c);
+    if(c.end-c.start<1){warns.push("a dive cycle takes no time: check the timeouts and speeds");break;}
+    if((c.end-c.start)/86400>30&&!warns.some(x=>x.startsWith("no contact"))) warns.push(`no contact for ${Math.round((c.end-c.start)/86400)} days: a phase ${phase} cycle lasts that long, and the float only hears remote commands at the surface`);
+  }
+  log("sim-end","end of the simulated run");
+  return {ev,cycles,warns,down:v,up};
+}
+// pass DSD at speed v (dbar/s) starting from the surface
+const dsdTime=(dsd,v)=>dsd/v;
+// "Factory-set - do not use" in the ALAMO/ALTO piloting manual v0.7
+const FACTORY=new Set("ACL AHD AHR APF APM ARC ASN CTF CTI CTL CTP CTU DCF DCP DCR DCX DDC DDF DDP DDS DNS DPD DPT DRA DUC DUT DVD DVT DVW MDS MSN MTC MTT PBH PBL PFC PFR PNS PSV PSW PVH PVL SAM SAN SAO SAP SAX SDC SFN SPT XAS".split(" "));
+function staticWarnings(m,o){
+  const {get,phases,val}=m, w=[], mds=get("MDS",null,2000), mts=get("MTS",null,86400);
+  if(mts>0&&mts<86400) w.push(`MTS ${mts} s: left powered on the bench, the float starts the diagnostic dive and mission by itself after ${(mts/3600).toFixed(1)} h`);
+  for(const ph of phases){
+    for(const c of ["DTD","PFD"]){const x=get(c,ph); if(x!==undefined&&x>mds) w.push(`${c}${ph} ${x} dbar is deeper than MDS ${mds}`);}
+    if(get("PFM",ph,0)===1&&get("PFD",ph,0)<=get("DTD",ph,300)) w.push(`phase ${ph}: PFM 1, but PFD ${get("PFD",ph)} is not deeper than park DTD ${get("DTD",ph)}, so there is no fall`);
+    if(get("DSD",ph,20)>get("DTD",ph,300)) w.push(`phase ${ph}: DSD ${get("DSD",ph)} is deeper than DTD ${get("DTD",ph)}, so the start stage always waits the full DST`);
+    if((get("PTH",ph,0)||0)&&get("PTO",ph,0)) w.push(`phase ${ph}: PTH is set, so PTO ${get("PTO",ph)} is ignored (PTH overrides PTO)`);
+    if(get("MNM",ph,1)===0) w.push(`phase ${ph}: MNM 0, so this phase is never loaded`);
+  }
+  let ph=get("MPS",null,0); if(!phases.includes(ph)) ph=phases[0];
+  const seen=[]; while(phases.includes(ph)&&!seen.includes(ph)){seen.push(ph);ph=get("MNS",ph,ph);}
+  for(const p of phases) if(!seen.includes(p)) w.push(`phase ${p} never runs: the phases go ${seen.join(" → ")} (check MNS)`);
+  // timeouts that the manual says must be multiples of the state's sampling interval
+  const mult=(codes,iv,ivName)=>{const s=get(iv,null,0)/1000; if(!(s>0)) return;
+    for(const k of codes){const x=get(k,null); if(x!==undefined&&x%s) w.push(`${k} ${x} s is not a multiple of ${ivName} (${s} s), as the manual requires`);}};
+  mult(["DSW","DDT"],"DSI","DSI"); mult(["APN","APF","ADT"],"ASI","ASI"); mult(["PDT"],"PSI","PSI");
+  for(const ph2 of phases){const s=get("DSI",null,5000)/1000; for(const k of ["DFT","DST","DCT"]){const x=get(k,ph2); if(x!==undefined&&s>0&&x%s) w.push(`${k}${ph2} ${x} s is not a multiple of DSI (${s} s), as the manual requires`);}}
+  // manual ranges
+  for(const key of m.keys){
+    const {base}=splitKey(key), e=MEANING[key]||MEANING[base]; if(!e||!e.r||CMDB[base]) continue;
+    const x=num(val(key)); if(x!==undefined&&(x<e.r[0]||x>e.r[1])) w.push(`${key} ${x} is outside the manual's range ${e.r[0]} to ${e.r[1]}`);
+  }
+  // ---- more rules from the manual and the ALAMO/ALTO piloting guides
+  const v=o&&o.down?o.down/100:0.1;
+  if(get("DDP",null,100)>mds) w.push(`DDP ${get("DDP")} dbar is deeper than MDS ${mds}: the diagnostic dive would pass the bailout depth`);
+  const cst=get("CST",null,1);
+  if(get("CRS",null,0)>0&&cst===2) w.push(`CRS ${get("CRS")}: raw samples from CRD are only returned in bin-average mode, but CST is 2 (raw), so none are returned`);
+  if(!o||o.sensor!=="seabird"){
+    const ok=[500,333,250,200,167,83];
+    for(const r of m.table()) if(r.per<1000&&!ok.includes(r.per)) w.push(`CTD period from ${r.bound} dbar samples every ${r.per} ms: for RBR sensors the manual allows only 500, 333, 250, 200, 167 or 83 ms for faster-than-1 Hz sampling`);
+  }
+  const usedPh=phases.filter(ph=>seen.includes(ph));
+  const psi=get("PSI",null,600000)/1000;
+  for(const q of usedPh){const pto=get("PTO",q,0); if(!(get("PTH",q,0)||0)&&pto>0&&psi>pto) w.push(`phase ${q}: PSI ${psi*1000} ms (${fdur(psi)}) is longer than PTO${q} ${pto} s (${fdur(pto)}): the float takes no pressure samples while parked`);}
+  if(get("PSM",null,1)){
+    const pst=get("PST",null,3600), psw=get("PSW",null,1300);
+    if(pst>0&&psw>=pst) w.push(`PSW ${psw} s is not shorter than PST ${pst} s: park seeks run back to back, so the float never just drifts`);
+    for(const ph of usedPh){
+      const pto=get("PTO",ph,0); if((get("PTH",ph,0)||0)||!(pst>0)||!(pto>0)) continue;
+      let end=pto; for(let k=pst;k<pto;k+=pst) if(k+psw>end) end=k+psw;
+      if(end>pto) w.push(`phase ${ph}: park lasts ${fdur(end)}, not PTO${ph} ${fdur(pto)}: the last park seek's PSW wait isn't cut short by PTO`);
+    }
+  }
+  const ptd=parsePTD(val("PTD"));
+  if(ptd) w.push(o&&ptd<=o.t0?`PTD ${val("PTD")} is before the simulation start, so it is never used`:`PTD ${val("PTD")} is set: it ends the next park only (then resets to 0), overriding PTH and PTO`);
+  const pfdOff=usedPh.filter(ph=>get("PFM",ph,0)!==1&&get("PFD",ph,0)>get("DTD",ph,300));
+  if(pfdOff.length) w.push(`PFM is 0 in phase ${pfdOff.join(", ")}: PFD is ignored there, so the profile starts from park depth`);
+  for(const ph of usedPh){
+    if(get("PFM",ph,0)===1&&get("PFV",ph,0)>0&&get("PFD",ph,0)>get("DTD",ph,300)) w.push(`phase ${ph}: PFV${ph} ${get("PFV",ph)} s overrides the fall time calculated from PFD${ph} ${get("PFD",ph,0)}, so the profile may not start at PFD`);
+    const dtd=get("DTD",ph,300), seeks=get("DCM",null,1)?get("DCA",null,3):0;
+    const tDesc=Math.min(dsdTime(get("DSD",ph,20),v),get("DST",ph,1200))+get("DFT",ph,85)+get("DCT",ph,10800)+seeks*get("DSW",null,3600);
+    if(dtd/v>tDesc) w.push(`phase ${ph}: at ${+(v*100).toFixed(1)} cm/s the float needs ${fdur(dtd/v)} to sink to DTD${ph} ${dtd} dbar, but the descent state lasts ${fdur(tDesc)}: it reaches park only during the park state`);
+  }
+  if(get("ICM",null,0)){
+    const icd=get("ICD",null,50), icx=get("ICX",null), icr=get("ICR",null,120);
+    if(icx!==undefined&&icd<=icx) w.push(`ICD ${icd} dbar must be deeper than ICX ${icx} dbar (manual)`);
+    if(icd/v>icr*60) w.push(`ICR ${icr} min may be too short to sink to the ICD ${icd} dbar hold depth (${fdur(icd/v)} at the descent speed)`);
+  }
+  const mat=String(val("MAT")||"").trim().split(/\s+/).map(Number);
+  if(mat.length===2&&mat[0]*mat[1]>300) w.push(`MAT ${mat.join(" ")} asks for ${fdur(mat[0]*mat[1])} of motion data, but the float stores only about 5 minutes; the rest is dropped`);
+  const fac=Object.keys(S.edits).filter(k=>FACTORY.has(splitKey(k).base));
+  if(fac.length) w.push(`You changed ${fac.join(", ")}: the ALAMO/ALTO piloting manual marks ${fac.length>1?"these":"this"} "Factory-set - do not use"`);
+  if(get("ICM",null,0)) w.push(`ICM is on: ice avoidance is active but not simulated. The ALAMO/ALTO guide warns it has many cross-parameter interactions and should not be used without first consulting MRV; with ice found the float can stay under for up to ILT ${get("ILT",null,180)} days`);
+  const mtd=get("MTD",null,10);
+  if(mtd>100&&mtd<mds) w.push(`MTD ${mtd} dbar: the float sinks this deep on its own before the mission starts (default 10 dbar)`);
+  const asd=get("ASD",null,2);
+  if(asd>10) w.push(`ASD ${asd} dbar: the Surface state starts ${asd} dbar down; the profile above it is not recorded the usual way and the float relies on SSP and air assist to reach the surface (default 2)`);
+  const deep=Math.max(0,...phases.map(q=>get("DTD",q,300)),...phases.filter(q=>get("PFM",q,0)===1).map(q=>get("PFD",q,0)));
+  const aps=get("APS",null,10), rec=FLOAT.apsRec;
+  if(aps>10&&aps<rec&&deep>=0.8*o.rated) w.push(`APS ${aps} s: MRV recommends APS ${rec} for profiles near ${deep} dbar (ALAMO/ALTO guide)`);
+  for(const q of phases){const dtd=get("DTD",q,300); if(dtd<mds&&mds-dtd<100) w.push(`phase ${q}: DTD${q} ${dtd} is only ${mds-dtd} dbar above MDS ${mds}: an overshoot during the ${fdur(get("DCT",q,10800))} calibration wait (DCT${q}) can hit MDS and abort the dive (guide: DCT may be too long when DTD is close to MDS)`);}
+  {const apm=get("APM",null), dflt=FLOAT.apmDefault;
+   if(apm!==undefined&&apm>0&&apm!==dflt) w.push(`APM ${apm} s is ${apm>dflt?"above":"below"} the ${o.float} default ${dflt} s: `+(apm>dflt?"the manual says altering it could run the oil pump dry":"the float may run out of pump time before it reaches the surface (manual: should not be modified)"));
+   const set=get("SET",null);
+   if(set!==undefined&&set>0&&set<5) w.push(`SET ${set} min: shorter than any Iridium window sent to a float before (5 to 120 min), likely too short to send a profile`);}
+  if(get("SGT",null,15)===0) w.push("SGT 0: no GPS time at the surface, so no positions");
+  if(o.water>0){
+    const hits=[];
+    for(const q of phases){ if(get("DTD",q,300)>=o.water) hits.push(`DTD${q} ${get("DTD",q,300)}`); if(get("PFM",q,0)===1&&get("PFD",q,0)>=o.water) hits.push(`PFD${q} ${get("PFD",q,0)}`); }
+    if(!get("DDB",null,0)&&get("DDP",null,100)>=o.water) hits.push(`DDP ${get("DDP",null,100)}`);
+    if(mtd>=o.water) hits.push(`MTD ${mtd}`);
+    if(hits.length) w.push(`Water depth ${o.water} dbar: ${hits.join(", ")} dbar would put the float on the seabed, where it can stick in mud or snag; seeks won't adjust DFT on the bottom (manual)`);
+  }
+  if(get("SBM",null,0)===1) w.push("SBM 1: per the manual, beacon mode keeps the float at the surface sending GPS until a remote command ends it. Not simulated: check how your firmware uses it");
+  return w;
+}
+
+/* alamo-cmd bounds { */
+// from alamo-cmd CmdTable.cpp, 248 commands: written by make_bounds.py, do not edit by hand
+const CMDB={"DTD":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[15,1500,"uploads 2015-2026, n=445"],[]]],"Dive Target Depth","Core - Mission"],"MDS":["P",1,[["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[400,9999,"uploads 2015-2026, n=89"],[]]],"Maximum Depth Setting","Core - Mission"],"MNM":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dives",[0,50000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1000,"uploads 2015-2026, n=152"],[]]],"Mission phase NuMber of dives","Advanced - Miscellaneous"],"MNS":["P",1,[["current phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["next phase","R","phase",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,2,"uploads 2015-2026, n=117"],[]]],"Mission Next phaSe","Advanced - Miscellaneous"],"MPC":["P",1,[["value","R","dives",[0,50000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,8,"uploads 2015-2026, n=47"],[]]],"Mission Phase dive Count","Advanced - Miscellaneous"],"MPS":["P",1,[["phase","R","phase",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,2,"uploads 2015-2026, n=68"],[]]],"Mission PhaSe","Advanced - Miscellaneous"],"MSN":["P",1,[["value","R","dive number",[0,50000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,120,"uploads 2015-2026, n=6"],[]]],"Manually Set dive Number","Advanced - Miscellaneous"],"MIC":["C",1,[["action","E","",[0,99,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,99,"uploads 2015-2026, n=68"],[[0,"display_EEPROM"],[1,"copy_RAM_to_EEPROM"],[2,"send_EEPROM_to_Iridium"],[99,"copy_firmware_to_RAM"]]]],"MIssion Configuration","Core - Mission"],"MIS":["K",1,[["state","E","",[0,10,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"halt"],[1,"surface"],[2,"descend"],[3,"park"],[4,"ascend"],[10,"auto"]]],["value","R","dbar",[0,2100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"MISsion","Advanced - Miscellaneous"],"MTD":["P",1,[["value","R","dbar",[0,2100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5,20,"uploads 2015-2026, n=98"],[]]],"Mission-Trigger Depth","Core - Preparation for Launch"],"MTS":["P",1,[["value","R","seconds",[0,31536000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1800,7776000,"uploads 2015-2026, n=38"],[]]],"Mission-Trigger Start-time","Core - Preparation for Launch"],"MTT":["P",1,[["value","R","ms",[0,36000000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[30000,600000,"uploads 2015-2026, n=91"],[]]],"Mission-Trigger loop-Time","Core - Preparation for Launch"],"PWR":["C",1,[["mode","E","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,2,"uploads 2015-2026, n=237"],[[0,"off"],[1,"on"],[2,"sleep"]]]],"PoWeR","Core - Preparation for Launch"],"BIT":["K",1,[["type","E","",[1,3,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[1,"dep"],[2,"lab"],[3,"all"]]]],"Built-In self-Test","Core - Preparation for Launch"],"MTC":["K",1,[["mode","R","",0,0,[]]],"Mission trigger mode (MTC)",""],"DDB":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1,"uploads 2015-2026, n=7"],[[0,"don't_bypass"],[1,"bypass"]]]],"Diagnostic Dive Bypass","Advanced - Diagnostic Dive"],"DDC":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Diagnostic Dive Calibration","Reserved - Diagnostic Dive"],"DDF":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[10,600,"uploads 2015-2026, n=87"],[]]],"Diagnostic Dive Fall-stage pumping time","Advanced - Diagnostic Dive"],"DDP":["P",1,[["value","R","dbar",[0,2100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[10,100,"uploads 2015-2026, n=84"],[]]],"Diagnostic Dive start dePth","Advanced - Diagnostic Dive"],"DDS":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[60,3600,"uploads 2015-2026, n=80"],[]]],"Diagnostic Dive Start timeout","Advanced - Diagnostic Dive"],"DCR":["P",1,[["value","R","cm/s",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],0,[]]],"Depth-Calibration descend Rate","Reserved - Descend State"],"DCT":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,360000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,39600,"uploads 2015-2026, n=736"],[]]],"Descend Calibration Time-interval","Core - Descend State"],"DCX":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Depth-Calibration maXimum pump time","Reserved - Descend State"],"DDD":["P",1,[["value","R","dbar",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,300,"uploads 2015-2026, n=284"],[]]],"Descend Data-storage Depth-interval","Core - Descend State"],"DDT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[20,3600,"uploads 2015-2026, n=340"],[]]],"Descend Data-storage Time-interval","Core - Descend State"],"DFT":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,870,"uploads 2015-2026, n=1056"],[]]],"Descend Fall Time-interval","Core - Descend State"],"DNS":["P",1,[["value","R","count",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Descent Number Setting","Reserved - Descend State"],"DRT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Depth-calibration Rate-adjustment","Reserved - Descend State"],"DSD":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,999,"uploads 2015-2026, n=803"],[]]],"Descend Start-pumping Depth","Core - Descend State"],"DSI":["P",1,[["value","R","ms",[1,36000000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1000,20000,"uploads 2015-2026, n=13"],[]]],"Descend Sampling Interval","Core - Descend State"],"DST":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[60,21600,"uploads 2015-2026, n=202"],[]]],"Descend Start-pumping Timeout","Core - Descend State"],"DVD":["P",1,[["value","R","dbar",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[3,1800,"uploads 2015-2026, n=60"],[]]],"Depth-calibration seek Valve depth Delta","Reserved - Descend State"],"DVT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],0,[]]],"Depth-calibration seek Velocity delay Time","Reserved - Descend State"],"DVW":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[150,1800,"uploads 2015-2026, n=82"],[]]],"Depth-calibration seek Valve Wait time","Reserved - Descend State"],"FOS":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"descend Fuse Open timeout","Reserved - Descend State"],"FTM":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"off"],[1,"on"]]]],"descend Fuse Mode","Reserved - Descend State"],"FTO":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"descend Fuse TimeOut","Reserved - Descend State"],"PFC":["P",1,[["value","R","mm^3/dbar",[1,1000000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Pump rate For Calculated algorithm","Reserved - Descend State"],"PFR":["P",1,[["value","R","",[1,100000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"descend Pump Flow Rate","Reserved - Descend State"],"DAL":["P",1,[["algorithm","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1,"uploads 2015-2026, n=2"],[[0,"calculated"],[1,"seek"]]]],"Depth-calibration ALgorithm","Advanced - Descend - Depth Calibration"],"DCA":["P",1,[["value","R","count",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,6,"uploads 2015-2026, n=348"],[]]],"Depth-Calibration max Attempts","Advanced - Descend - Depth Calibration"],"DCD":["P",1,[["value","R","dbar",[1,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Depth-Calibration depth Delta","Reserved - Descend and Park seek-calibration"],"DCF":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,15,"uploads 2015-2026, n=170"],[]]],"Depth-Calibration seek minimum Fuse time","Reserved - Descend and Park seek-calibration"],"DCM":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=481"],[[0,"off"],[1,"on"]]]],"Depth Calibration Mode","Advanced - Descend - Depth Calibration"],"DCP":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,10,"uploads 2015-2026, n=131"],[]]],"Depth-Calibration seek minimum Pump time","Reserved - Descend and Park seek-calibration"],"DPD":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Depth-calibration seek Pump time to stop Descent","Reserved - Descend and Park seek-calibration"],"DPT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[5,11,"uploads 2015-2026, n=46"],[]]],"Depth-calibration seek Pump Time","Reserved - Descend and Park seek-calibration"],"DRC":["P",1,[["value","R","",[0,65535,"storage type U2"],0,[]]],"Depth-calibration Rate for Calculated algorithm","Reserved - Descend and Park seek-calibration"],"DSW":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[60,14400,"uploads 2015-2026, n=439"],[]]],"Depth-calibration Seek Wait timeout","Advanced - Descend - Depth Calibration"],"DUC":["P",1,[["value","R","value / 100 (factor)",[0,10000,"ALAMO UserManual v2.2"],[10,100,"uploads 2015-2026, n=229"],[]]],"Depth-calibration seek Underdamp Control",""],"DUT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2,24,"uploads 2015-2026, n=95"],[]]],"Depth-calibration seek fUse Time","Reserved - Descend and Park seek-calibration"],"FTA":["P",1,[["value","R","count",[0,10,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Fuse Total Attempts","Reserved - Descend and Park seek-calibration"],"DRA":["P",1,[["value","R","cm/s",[0,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Descent RAte","Reserved - Park State"],"PDT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[300,36000,"uploads 2015-2026, n=290"],[]]],"Park Data-storage Time-interval","Core - Park State"],"PFD":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar",[0,2100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[28,2000,"uploads 2015-2026, n=101"],[]]],"Park Fall target Depth","Core - Park State"],"PFM":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,400,"uploads 2015-2026, n=166"],[[0,"off"],[1,"on"]]]],"Park Fall Mode","Core - Park State"],"PFT":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,36000,"uploads 2015-2026, n=123"],[]]],"Park Fall Timeout","Core - Park State"],"PFV":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,900,"uploads 2015-2026, n=146"],[]]],"Park Fall Valve-open time","Core - Park State"],"PNS":["P",1,[["value","R","count",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Park Number Setting","Reserved - Park State"],"PSA":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"average"],[1,"average+raw"]]]],"Park SAmple mode","Advanced - Park State"],"PSD":["P",1,[["value","R","dbar",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[50,300,"uploads 2015-2026, n=20"],[]]],"Park Seek depth Delta","Advanced - Park State"],"PSI":["P",1,[["value","R","ms",[1,36000000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[300,21600000,"uploads 2015-2026, n=171"],[]]],"Park Sampling Interval","Core - Park State"],"PSM":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=134"],[[0,"off"],[1,"on"]]]],"Park Seek Mode","Advanced - Park State"],"PSS":["P",1,[["mask","B","channel bits",[0,255,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Park Sampling Scheme","Advanced - Park State"],"PST":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[3600,36000,"uploads 2015-2026, n=51"],[]]],"Park Seek Timeout","Advanced - Park State"],"PSV":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Park Seek Velocity delay time","Reserved - Park State"],"PSW":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[300,600,"uploads 2015-2026, n=56"],[]]],"Park Seek Wait timeout","Reserved - Park State"],"PTD":["P",1,[["date","X","",0,0,[]],["time","X","",0,0,[]]],"Park-exit Time and Date","Core - Park State"],"PTH":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["mask","B","hour bits (bit n = UTC hour n)",[0,16777215,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,4260880,"uploads 2015-2026, n=117"],[]]],"Park exit-Time Hours","Core - Park State"],"PTO":["P",1,[["phase","I","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,15552000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1296000,"uploads 2015-2026, n=605"],[]]],"Park TimeOut","Core - Park State"],"PVT":["P",1,[["value","R","seconds",[1,36000,"ALAMO UserManual v2.2"],[300,300,"uploads 2015-2026, n=1"],[]]],"Park Fall Valve Timeout (PVT)",""],"ADD":["P",1,[["value","R","dbar",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1800,"uploads 2015-2026, n=256"],[]]],"Ascend Data-storage Depth-interval","Core - Ascend State"],"ADT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[10,3600,"uploads 2015-2026, n=203"],[]]],"Ascend Data-storage Time-interval","Core - Ascend State"],"AHD":["P",1,[["value","R","dbar",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,10,"uploads 2015-2026, n=17"],[]]],"Ascend Halt depth Delta","Reserved - Ascend State"],"AHR":["P",1,[["value","R","mm/s",[0,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ascend Halt Rise rate","Reserved - Ascend State"],"APF":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5,295,"uploads 2015-2026, n=450"],[]]],"Ascend Pump ofF time","Core - Ascend State"],"APM":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2400,2400,"uploads 2015-2026, n=3"],[]]],"Ascend Pump Maximum run time","Reserved - Ascend State"],"APN":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[3,120,"uploads 2015-2026, n=290"],[]]],"Ascend Pump oN-time","Core - Ascend State"],"APS":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[10,540,"uploads 2015-2026, n=334"],[]]],"Ascend Pump-time at Start","Core - Ascend State"],"ARC":["P",1,[["value","R","value / 10",[1,1000,"ALAMO UserManual v2.2"],[11,50,"uploads 2015-2026, n=81"],[]]],"Ascend Rise-rate Calculation adjustment",""],"ARR":["P",1,[["value","R","cm/s",[1,100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2,20,"uploads 2015-2026, n=234"],[]]],"Ascend Rise Rate","Core - Ascend State"],"ASD":["P",1,[["value","R","dbar",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1,"uploads 2015-2026, n=12"],[]]],"Ascend Surface Depth threshold","Advanced - Ascend State"],"ASI":["P",1,[["value","R","ms",[1,36000000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[1000,20000,"uploads 2015-2026, n=55"],[]]],"Ascend Sampling Interval","Core - Ascend State"],"ASN":["P",1,[["value","R","count",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"AScent Number","Reserved - Ascend State"],"ATD":["P",1,[["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ascend Target Depth","Reserved - Ascend State"],"CMS":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"disable"],[1,"enable"]]]],"CTD Mode Set","Advanced - Ascend State"],"CPB":["P",1,[["period","I","",[1,3,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[10,3000,"uploads 2015-2026, n=177"],[]]],"CTD Period depth Boundary","Core - Ascend State"],"CPN":["P",1,[["period","I","",[1,3,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar (Sea-Bird) / centibar (RBR)",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,100,"uploads 2015-2026, n=178"],[]]],"CTD Period biN size","Core - Ascend State"],"CPP":["P",1,[["period","I","",[1,3,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar (Sea-Bird) / ms (RBR)",[0,65000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1000,"uploads 2015-2026, n=139"],[]]],"CTD Period samPling depth-interval (Sea-Bird) / time-interval (RBR)","Core - Ascend State"],"CPS":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1,"uploads 2015-2026, n=5"],[[0,"disable"],[1,"enable"]]]],"CTD Profile State","Advanced - Ascend State"],"CRD":["P",1,[["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,100,"uploads 2015-2026, n=73"],[]]],"CTD Raw data Depth","Advanced - Ascend State"],"CRS":["P",1,[["value","R","samples",[0,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,2000,"uploads 2015-2026, n=74"],[]]],"CTD Raw Samples","Advanced - Ascend State"],"CSP":["P",1,[["value","R","ms",[0,86400000,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[1000,1000,"uploads 2015-2026, n=12"],[]]],"CTD continuous Sampling Period","Advanced - Ascend State"],"CST":["P",1,[["type","E","",[1,3,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[0,3,"uploads 2015-2026, n=50"],[[0,"other manual, see notes"],[1,"bin_averaging"],[2,"raw"],[3,"both"]]]],"CTD Sampling Type","Core - Ascend State"],"CTF":["P",1,[["value","R","dbar",[-10,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,2,"uploads 2015-2026, n=15"],[]]],"CTD prof pres cutofF","Advanced - Ascend State"],"SAM":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=106"],[[0,"off"],[1,"on"]]]],"Surface Air-assist Mode","Advanced - Surface State"],"SAN":["P",1,[["value","R","deci-PSI",[0,100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Surface Air-assist miNimum pressure","Reserved - Surface State"],"SAO":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1080,1080,"uploads 2015-2026, n=3"],[]]],"Surface Air-assist timeOut","Core - Surface State"],"SAP":["P",1,[["value","R","seconds",[0,36000,"ALAMO UserManual v2.2"],[1200,1200,"uploads 2015-2026, n=3"],[]]],"Surface Air assist maximum timeout (SAP)",""],"SAX":["P",1,[["value","R","deci-PSI",[0,100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[7300,7300,"uploads 2015-2026, n=1"],[]]],"Surface Air-assist maXimum pressure","Reserved - Surface State"],"SBM":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=19"],[[0,"off"],[1,"on"]]]],"Surface Beacon Mode","Core - Surface State"],"SBT":["P",1,[["value","R","seconds",[0,86400,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[120,3600,"uploads 2015-2026, n=10"],[]]],"Surface Beacon Time-interval","Core - Surface State"],"SDC":["P",1,[["value","R","dbar",[-20,20,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["reset","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"reset 0 (meaning not documented)"],[1,"reset 1 (meaning not documented)"]]]],"Surface Depth Compensation","Reserved - Surface State"],"SDS":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2,60,"uploads 2015-2026, n=187"],[]]],"Surface Data Storage time-interval","Core - Surface State"],"SET":["P",1,[["value","R","minutes",[0,255,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5,120,"uploads 2015-2026, n=277"],[]]],"SatellitE Timeout","Advanced - Surface State"],"SFN":["P",1,[["value","R","count",[0,10000,"ALAMO UserManual v2.2"],0,[]]],"SurFace Number",""],"SGT":["P",1,[["value","R","minutes",[0,50,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5,30,"uploads 2015-2026, n=220"],[]]],"Surface GPS Timeout","Advanced - Surface State"],"SPT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[6,1800,"uploads 2015-2026, n=289"],[]]],"Surface Post-air-assist sensing Time","Core - Surface State"],"SSA":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"off"],[1,"on"]]]],"Surface Sampling Averaging mode","Reserved - Surface State"],"SSI":["P",1,[["value","R","ms",[1,36000000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5000,20000,"uploads 2015-2026, n=47"],[]]],"Surface Sampling Interval","Core - Surface State"],"SSP":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[10,600,"uploads 2015-2026, n=373"],[]]],"Surface Sensor and Pump delay","Core - Surface State"],"SST":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Surface Timeout","Reserved - Surface State"],"IAT":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ice-Avoidance seek Timeout","Reserved - Ice Avoidance"],"ICA":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","attempts",[0,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,6,"uploads 2015-2026, n=42"],[]]],"ICe-avoidance mAximum number of surface attempts","Advanced - Ice Avoidance"],"ICB":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","cycles",[0,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=13"],[]]],"ICe-avoidance cycles Between attempts","Advanced - Ice Avoidance"],"ICD":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,100,"uploads 2015-2026, n=6"],[]]],"ICe-avoidance hold Depth","Advanced - Ice Avoidance"],"ICF":["P",1,[["mask","B","cycle bits",[0,4294967295,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],0,[]]],"ICe Free mask","Reserved - Ice Avoidance"],"ICG":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,1,"uploads 2015-2026, n=3"],[[0,"off"],[1,"on"]]]],"ICe-avoidance seekinG mode","Reserved - Ice Avoidance"],"ICM":["P",1,[["mode","E","",[0,3,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=47"],[[0,"disable"],[1,"minimum"],[2,"mean"],[3,"median"]]]],"Ice Mode","Advanced - Ice Avoidance"],"ICN":["P",1,[["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2,20,"uploads 2015-2026, n=9"],[]]],"ICe-avoidance miNimum depth limit","Advanced - Ice Avoidance"],"ICO":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5,600,"uploads 2015-2026, n=37"],[]]],"ICe-avoidance valve timeOut","Advanced - Ice Avoidance"],"ICP":["P",1,[["mode","E","",[0,1,"ALAMO IceAlgorithm v23"],0,[[0,"disabled"],[1,"enabled"]]]],"Ice surface-search profile (ICP)",""],"ICR":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","minutes",[0,86400,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,15,"uploads 2015-2026, n=4"],[]]],"ICe-avoidance hold timeout","Advanced - Ice Avoidance"],"ICS":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[5,10,"uploads 2015-2026, n=10"],[]]],"ICe-avoidance Storage time-interval","Advanced - Ice Avoidance"],"ICT":["P",1,[["value","R","0.01 degC",[-10000,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[-150,2018,"uploads 2015-2026, n=36"],[]]],"ICe-avoidance Threshold","Advanced - Ice Avoidance"],"ICW":["P",1,[["mask","B","cycle bits",[0,4294967295,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],0,[]]],"ICe Winter mask","Reserved - Ice Avoidance"],"ICX":["P",1,[["value","R","dbar",[0,3000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[7,40,"uploads 2015-2026, n=10"],[]]],"ICe-avoidance maXimum depth limit","Advanced - Ice Avoidance"],"ILT":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","days",[0,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,999,"uploads 2015-2026, n=21"],[]]],"Ice-avoidance Last Transmission time","Advanced - Ice Avoidance"],"IMM":["P",1,[["mask","B","month bits (bit 0 = January; 1 = winter)",[0,4095,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,4095,"uploads 2015-2026, n=44"],[]]],"Ice Month Mask","Advanced - Ice Avoidance"],"IMT":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["value","R","percent",[0,100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[99,999,"uploads 2015-2026, n=13"],[]]],"Ice-avoidance Message Threshold","Advanced - Ice Avoidance"],"ISA":["P",1,[["value","R","attempts",[0,255,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ice-avoidance Seek Attempts","Reserved - Ice Avoidance"],"ISD":["P",1,[["value","R","dbar",[1,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ice-avoidance Seek depth Delta","Reserved - Ice Avoidance"],"ISM":["P",1,[["mask","E","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0, widened by ALAMO UserManual v2.2"],[1,1,"uploads 2015-2026, n=2"],[[0,"pressure"],[1,"gps-signal"],[2,"salinity"],[3,"other manual, see notes"]]]],"Ice-avoidance Surface-search Mask","Advanced - Ice Avoidance"],"ISO":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[180,300,"uploads 2015-2026, n=9"],[]]],"Ice-avoidance Surface-search timeOut","Advanced - Ice Avoidance"],"ISP":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=6"],[[0,"off"],[1,"on"]]]],"Ice-avoidance Surface-search Profile","Advanced - Ice Avoidance"],"ISS":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["mode","E","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,2,"uploads 2015-2026, n=24"],[[0,"dis"],[1,"all"],[2,"urg"]]]],"Ice-avoidance Surface-Search","Advanced - Ice Avoidance"],"IST":["P",1,[["value","R","0.01 PSU",[0,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ice-avoidance surface-search Salinity Threshold","Advanced - Ice Avoidance"],"ISV":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ice-avoidance Seek Velocity delay time","Reserved - Ice Avoidance"],"ISW":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Ice-avoidance Seek Wait timeout","Reserved - Ice Avoidance"],"IUE":["P",1,[["season (0-summer, 1-winter)","I","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=10"],[[0,"all"],[1,"threshold"]]]],"Ice-avoidance Urgency-mode Exit","Advanced - Ice Avoidance"],"ICV":["K",1,[],"ICe-avoidance Values reset","Advanced - Ice Avoidance"],"APT":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=96"],[[0,"off"],[1,"on"]]]],"Automatic Parameter Transmit","Advanced - Miscellaneous"],"XAS":["P",1,[["algorithm","E","",[1,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[1,2,"uploads 2015-2026, n=32"],[[1,"diff"],[2,"curv"]]]],"Data compression algorithm","Reserved - Miscellaneous"],"TDD":["C",1,[["value","R","dive",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[6,429,"uploads 2015-2026, n=24"],[]]],"Transmit all Dive Data packets","Reserved - Miscellaneous"],"TDP":["C",1,[["dive","R","dive",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[3,9,"uploads 2015-2026, n=2"],[]],["packet","R","packet",[0,256,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[11,34,"uploads 2015-2026, n=2"],[]]],"Transmit iD of Packet","Reserved - Miscellaneous"],"CAT":["K",1,[["address (-1 = all data)","R","address",[-1,1154,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"print (conCATenate) stored data to screen","Reserved - Miscellaneous"],"GPS":["K",1,[["timeout","R","minutes",[1,50,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["rtcsync","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"no"],[1,"yes"]]]],"GPS info","Reserved - Miscellaneous"],"SAI":["K",1,[],"SAtellite Info","Advanced - Miscellaneous"],"SAT":["K",1,[],"transmit SATellite test message","Advanced - Miscellaneous"],"SND":["K",1,[["value","R","minutes",[1,15,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"SeND stored data timeout","Advanced - Miscellaneous"],"XM":["K",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"on"],[1,"off"]]],["st","E","",[0,4,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"all"],[1,"s"],[2,"d"],[3,"p"],[4,"a"]]]],"Data compression mode","Reserved - Miscellaneous"],"CTC":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=7"],[[0,"off"],[1,"on"]]]],"CTD salinity temperature Channel mode","Reserved - Calibration, Service, and Testing"],"CTL":["P",1,[["value","R","dbar",[-10,10,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,0,"uploads 2015-2026, n=5"],[]]],"CTD pressure reset Lower limit","Reserved - Calibration, Service, and Testing"],"CTU":["P",1,[["value","R","dbar",[-10,10,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2,2,"uploads 2015-2026, n=5"],[]]],"CTD pressure reset Upper limit","Reserved - Calibration, Service, and Testing"],"GAP":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"GAin, Pressure","Reserved - Calibration, Service, and Testing"],"GAS":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"GAin, Salinity","Reserved - Calibration, Service, and Testing"],"GAT":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"GAin, Temperature","Reserved - Calibration, Service, and Testing"],"GSP":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[100,100,"uploads 2015-2026, n=58"],[]]],"Gain (Surface), Pressure","Reserved - Calibration, Service, and Testing"],"GSS":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Gain (Surface), Salinity","Reserved - Calibration, Service, and Testing"],"GST":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Gain (Surface), Temperature","Reserved - Calibration, Service, and Testing"],"OFP":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"OFfset, Pressure","Reserved - Calibration, Service, and Testing"],"OFS":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"OFfset, Salinity","Reserved - Calibration, Service, and Testing"],"OFT":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"OFfset, Temperature","Reserved - Calibration, Service, and Testing"],"OSP":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Offset (Surface), Pressure","Reserved - Calibration, Service, and Testing"],"OSS":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Offset (Surface), Salinity","Reserved - Calibration, Service, and Testing"],"OST":["P",1,[["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Offset (Surface), Temperature","Reserved - Calibration, Service, and Testing"],"PPC":["P",1,[["coefficient (0-tau, 1-alpha, 2-tdelay, 3-ctcoeff)","I","",[0,3,"manuals"],0,[]],["value","F","",0,0,[]]],"RBR post-processing (dynamic correction) coefficient",""],"PPE":["P",1,[["value","R","",[0,255,"storage type U1"],[0,2,"uploads 2015-2026, n=13"],[]]],"RBR post-processing enabled",""],"CDD":["K",1,[],"CTD Display stored profile Data","Reserved - Calibration, Service, and Testing"],"CTD":["K",1,[],"CTD get p,t,s measurements","Reserved - Calibration, Service, and Testing"],"CTI":["K",1,[["what","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"stg"],[1,"coeff"]]]],"CTD display Info","Reserved - Calibration, Service, and Testing"],"CTP":["K",1,[["pwr","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"off"],[1,"on"]]],["pro","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"dis"],[1,"en"]]]],"CTD get P measurement","Reserved - Calibration, Service, and Testing"],"CTS":["K",1,[],"CTD get Status","Reserved - Calibration, Service, and Testing"],"CTT":["K",1,[["pwr","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"off"],[1,"on"]]],["pro","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"dis"],[1,"en"]]]],"CTD get p,T measurements","Reserved - Calibration, Service, and Testing"],"SGS":["K",1,[["type","R","",[0,255,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["gain","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Sensor Gain Set","Reserved - Calibration, Service, and Testing"],"SOS":["K",1,[["type","R","",[0,255,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["offset","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Sensor OffSet","Reserved - Calibration, Service, and Testing"],"MAM":["P",1,[["mask","B","state bits",[0,255,"storage type U1"],[0,1,"uploads 2015-2026, n=4"],[]]],"Mask for Accelerometer Mode","Advanced - Miscellaneous"],"MAP":["P",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Motion-sensing Accelerometer Period","Advanced - Miscellaneous"],"MAT":["P",1,[["intervals","R","intervals",[1,500000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["interval length","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Motion-sensing AcceleromeTer sampling","Advanced - Miscellaneous"],"ACA":["C",1,[["scale","E","g",[2,16,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[16,16,"uploads 2015-2026, n=2"],[[2,"2 g"],[4,"4 g"],[8,"8 g"],[16,"16 g"]]]],"ACcelerometer scAle factor","Reserved - Calibration, Service, and Testing"],"ACG":["C",1,[["scale","E","deg/s",[250,2000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[2000,2000,"uploads 2015-2026, n=2"],[[250,"250 deg/s"],[500,"500 deg/s"],[1000,"1000 deg/s"],[2000,"2000 deg/s"]]]],"ACcelerometer Gyro scale factor","Reserved - Calibration, Service, and Testing"],"ACR":["C",1,[["mpu rt","R","Hz",[4,250,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[8,8,"uploads 2015-2026, n=2"],[]],["avg rt","R","",[1,10,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[8,8,"uploads 2015-2026, n=2"],[]]],"ACcelerometer sample Rate","Reserved - Calibration, Service, and Testing"],"ACC":["K",1,[],"ACCelerometer data","Reserved - Calibration, Service, and Testing"],"ACD":["K",1,[["format","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"sci"],[1,"raw"]]]],"ACcelerometer data Display","Reserved - Calibration, Service, and Testing"],"ACF":["K",1,[["out","R","",[1,100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["in","R","",[1,100,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"ACcelerometer FIFO data","Reserved - Calibration, Service, and Testing"],"ACL":["K",1,[["mode","E","",[1,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[1,"average"],[2,"dlt"]]],["value","R","minutes",[1,270,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"ACceLerometer data","Reserved - Calibration, Service, and Testing"],"ASC":["K",1,[],"Accelerometer Start Calibration","Reserved - Calibration, Service, and Testing"],"VC":["C",1,[["valve","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=2694"],[[0,"air"],[1,"oil"]]],["position","E","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,2,"uploads 2015-2026, n=2694"],[[0,"open"],[1,"closed"],[2,"middle"]]]],"Valve Control","Reserved - Calibration, Service, and Testing"],"ADC":["K",1,[["pwr","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"none"],[1,"on/off"]]]],"Analog-Digital Converter scan all channels","Reserved - Calibration, Service, and Testing"],"COV":["K",1,[],"Continuous Oil Valve control","Reserved - Calibration, Service, and Testing"],"PAL":["K",1,[["low","R","centi-PSI",[-200,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]],["high","R","centi-PSI",[-200,1000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Pump range set","Reserved - Calibration, Service, and Testing"],"PAT":["K",1,[["valve position","E","",[0,2,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"open"],[1,"closed"],[2,"middle"]]]],"Pump (Air) pressure range Test","Reserved - Calibration, Service, and Testing"],"PBH":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for Battery 14v (High voltage)","Reserved - Calibration, Service, and Testing"],"PBL":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for Battery 12v (Low voltage)","Reserved - Calibration, Service, and Testing"],"PC0":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for V12 current at 0mA","Reserved - Calibration, Service, and Testing"],"PC1":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for V12 current at 1000mA","Reserved - Calibration, Service, and Testing"],"PNB":["K",1,[["value","R","0.01 V",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"miNimum Battery voltage","Reserved - Calibration, Service, and Testing"],"PNC":["K",1,[["value","R","0.01 inHg",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Pressure, miNimum Case","Reserved - Calibration, Service, and Testing"],"POT":["K",1,[["valve position","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"open"],[1,"closed"]]]],"Pump (Oil) Test","Reserved - Calibration, Service, and Testing"],"PP0":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for oil Pump at 0ma","Reserved - Calibration, Service, and Testing"],"PP1":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for oil Pump at 1000ma","Reserved - Calibration, Service, and Testing"],"PUD":["K",1,[["pump","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"air"],[1,"oil"]]]],"PUmp Disable","Reserved - Calibration, Service, and Testing"],"PUE":["K",1,[["pump","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"air"],[1,"oil"]]],["value","R","seconds",[0,3600,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"PUmp Enable","Reserved - Calibration, Service, and Testing"],"PV0":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for vacuum at 0 inches of mercury","Reserved - Calibration, Service, and Testing"],"PV5":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for vacuum at 5 inches of mercury","Reserved - Calibration, Service, and Testing"],"PVH":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for V12 at 14V","Reserved - Calibration, Service, and Testing"],"PVL":["K",1,[["value","R","counts",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"calibration value for V12 at 12V","Reserved - Calibration, Service, and Testing"],"PXC":["K",1,[["value","R","0.01 inHg",[0,10000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"Pressure, maXimum Case","Reserved - Calibration, Service, and Testing"],"VCA":["K",1,[["valve","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"air"],[1,"oil"]]]],"Valve CAlibration","Reserved - Calibration, Service, and Testing"],"VS":["K",1,[["valve","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[[0,"air"],[1,"oil"]]]],"Valve State","Reserved - Calibration, Service, and Testing"],"MIZD":["C",0,[],"seen in past uploads; arguments not documented",""],"MIZE":["C",0,[],"seen in past uploads; arguments not documented",""],"MIZN":["C",0,[],"seen in past uploads; arguments not documented",""],"MIZS":["C",0,[],"seen in past uploads; arguments not documented",""],"WCG":["C",1,[["index (-1 = all)","R","parameter index",[-1,42,"Deployment Guide v1.0 (0-41); 42 per xmtps spec C.7"],[-1,-1,"uploads 2015-2026, n=46"],[]]],"WIMS Command Get","Reserved - Auxiliary Sensor Systems"],"WCS":["C",1,[["index","R","parameter index",[0,42,"Deployment Guide v1.0 (0-41); 42 per xmtps spec C.7"],[20,42,"uploads 2015-2026, n=132"],[]],["value","R","int32_t",0,[0,256,"uploads 2015-2026, n=132"],[]]],"WIMS Command Set","Reserved - Auxiliary Sensor Systems"],"WCV":["C",1,[],"WIMS Command saVe","Reserved - Auxiliary Sensor Systems"],"WMT":["C",0,[],"",""],"WST":["C",1,[["value","R","seconds",[0,36000,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1800,"uploads 2015-2026, n=65"],[]]],"WIMS Surface Timeout","Reserved - Auxiliary Sensor Systems"],"GS1":["K",1,[["size","R","bytes",0,0,[]],["data","X","",0,0,[]]],"GueSt 1 payload command","Reserved - Auxiliary Sensor Systems"],"GSM":["K",1,[],"GueSt interactive Menu","Reserved - Auxiliary Sensor Systems"],"MAS":["K",1,[],"Mark As Sent","Reserved - Auxiliary Sensor Systems"],"MIZ":["K",0,[],"",""],"TE":["K",1,[],"TEst","Reserved - Auxiliary Sensor Systems"],"WIM":["K",1,[],"WIMS interactive shell","Reserved - Auxiliary Sensor Systems"],"BTM":["P",1,[["mode","E","",[0,1,"ALAMO ALTO Deployment and Piloting Guide v1.0"],[0,1,"uploads 2015-2026, n=56"],[[0,"off"],[1,"on"]]]],"BlueTooth Mode","Advanced - Miscellaneous"],"?":["K",1,[],"Help","Advanced - Miscellaneous"],"??":["K",1,[],"Extended Help","Reserved - Miscellaneous"],"EEP":["K",1,[["address","R","",0,0,[]],["value","R","",0,0,[]]],"EEProm write","Reserved - Calibration, Service, and Testing"],"EET":["K",1,[],"EEprom Test","Reserved - Calibration, Service, and Testing"],"IOR":["K",1,[["port","X","",0,0,[]]],"gpIO in port Read","Reserved - Calibration, Service, and Testing"],"IOW":["K",1,[["port","X","",0,0,[]],["value","R","",[0,65535,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"gpIO port Write","Reserved - Calibration, Service, and Testing"],"LOG":["K",1,[["mask","B","sensor bits",0,0,[]],["value","R","minutes",[1,270,"ALAMO ALTO Deployment and Piloting Guide v1.0"],0,[]]],"LOG mode","Reserved - Calibration, Service, and Testing"],"RE":["K",1,[],"REset float","Reserved - Miscellaneous"],"RTC":["K",1,[],"Real-Time Clock display","Advanced - Miscellaneous"],"RTS":["K",1,[["date","X","",0,0,[]],["time","X","",0,0,[]]],"Real-Time clock Set","Reserved - Calibration, Service, and Testing"],"SER":["K",1,[],"SERial passthrough mode","Reserved - Calibration, Service, and Testing"],"SSN":["K",1,[["value","R","serial number",[0,100000,"ALAMO UserManual v2.2"],0,[]]],"System Serial Number get/set",""],"VER":["K",1,[],"VERsion information","Advanced - Miscellaneous"],"DSA":["C",0,[],"",""],"DSQ":["C",0,[],"",""],"IHD":["C",0,[],"",""],"MAPLCONF":["C",0,[],"",""],"MDT":["C",0,[],"",""],"MSP":["C",0,[],"",""],"PCM":["C",0,[],"",""],"PPR":["C",0,[],"",""],"SDT":["C",0,[],"",""]};
+/* } alamo-cmd bounds */
+// alamo-cmd's check of each command (CheckCommand() in its src/CmdDefs.cpp), on the mission file as it would be saved
+function cmdChecks(text){
+  const W=[],N=[],K=[],A=[], INT=/^[-+]?[0-9]+$/, HEX=/^[0-9A-Fa-f]+$/, REAL=/^[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?$/;
+  const f=x=>Number.isInteger(x)&&Math.abs(x)<1e15?String(x):String(+x.toPrecision(6));
+  for(const raw of String(text).split("\n")){
+    const t=raw.split(";")[0].trim(); if(!t) continue;
+    const tok=t.split(/\s+/), id=tok[0].toUpperCase(), ps=tok.slice(1), d=CMDB[id];
+    if(id==="XFS"){if(!K.includes(id)) K.push(id);continue;} // the float's file-system command, used in bench mission files; not in alamo-cmd's table
+    if(!d){W.push(`"${tok[0]}" is not a known command`);continue;}
+    if(d[0]==="K"&&!K.includes(id)) K.push(id); // alamo-cmd warns: it sends over Iridium; a mission file is loaded on the console
+    if(!d[1]) continue;
+    const args=d[2];
+    if(ps.length!==args.length){A.push(`"${t}": ${id} takes ${args.length} argument(s)${args.length?` (${args.map(a=>a[0]).join(", ")})`:""}, not ${ps.length}`);continue;}
+    let idx="";
+    args.forEach(([aid,ty,un,vb,ob,vals],i)=>{
+      const s=ps[i], label=id+(ty==="I"?"":idx)+" "+aid+(un?` (${un})`:"");
+      if(ty==="X") return;
+      let v;
+      if(ty==="B"){if(INT.test(s)) v=+s; else if(HEX.test(s)) v=parseInt(s,16);}
+      else if(ty==="F"){if(REAL.test(s)&&isFinite(+s)) v=+s;}
+      else if(INT.test(s)) v=+s;
+      if(v===undefined){A.push(`"${t}": ${label} "${s}" is not a valid ${ty==="F"?"number":"integer"}`);return;} // the float can't read it: an alarm
+      if(ty==="I") idx=s;
+      if(ty==="E"&&vals.length){if(!vals.some(x=>x[0]===v)) W.push(`${label} ${s} is not one of ${vals.map(x=>`${x[0]} (${x[1]})`).join(", ")}`);}
+      else if(vb&&(v<vb[0]||v>vb[1])){W.push(`${label} ${s} is outside the valid range ${f(vb[0])} to ${f(vb[1])} (${vb[2]})`);return;}
+      if(ob&&(v<ob[0]||v>ob[1])) N.push(`${label} ${s} is outside the range used before, ${f(ob[0])} to ${f(ob[1])} (${ob[2]})`);
+    });
+  }
+  if(K.length) N.unshift(`console commands, which alamo-cmd won't send over Iridium (fine on the bench): ${K.join(", ")}`);
+  return {W:[...new Set(W)],N:[...new Set(N)],A:[...new Set(A)]};
+}
+
+/* ---------------------------------------------------------------- formatting */
+const pad=n=>String(n).padStart(2,"0");
+const fdate=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;};
+function fdur(s){s=Math.round(s);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),mi=Math.floor(s%3600/60);
+  return d?`${d} d ${h} h`:h?`${h} h ${pad(mi)} min`:`${mi} min`;}
+const fsec=s=>s>=3600?`${+(s/3600).toFixed(2)} h`:s>=60?`${+(s/60).toFixed(1)} min`:`${+s.toFixed(1)} s`;
+const PCOL=["#2196f3","#ff7f0e","#2ca02c","#9467bd","#d62728","#8c564b"];
+const pcol=p=>p<0?"#8a8f98":PCOL[p%PCOL.length];
+
+/* ---------------------------------------------------------------- run + render */
+function opts(){
+  const t0=$("t0").value?Date.parse($("t0").value+"Z")/1000:Date.UTC(2026,0,1)/1000;
+  return {t0,days:Math.min(Math.max(+$("days").value||30,0.1),3650),mode:$("mode").value,down:+$("down").value||10,air:$("air").value===""?5:+$("air").value,gps:+$("gps").value||0,tx:+$("tx").value||0,sensor:$("sensor").value||"rbr",float:FLOAT.type,rated:FLOAT.rated,maxmds:FLOAT.maxMDS,water:+$("water").value||0};
+}
+function phaseStats(run){
+  const by={};
+  for(const c of run.cycles){if(c.diag) continue;if(!by[c.phase]) by[c.phase]={n:0,sum:0,first:c,last:c};const b=by[c.phase];b.n++;b.sum+=c.end-c.start;b.last=c;}
+  return by;
+}
+// Red-banner alarms: settings that make the float fail, per the manual and the ALAMO/ALTO piloting guides
+
+
+function alarms(m,o){
+  const {get,phases}=m, out=[], mds=get("MDS",null,2000), rated=o.rated;
+  const ran=new Set(runNow?runNow.cycles.filter(c=>!c.diag).map(c=>c.phase):[]);
+  const note=ph=>ran.has(ph)?"":" (this phase doesn't run in this simulation, but would fail if it did)";
+  // 1. MDS not deeper than the park or profile depth
+  const a=[...phases.map(ph=>({ph,k:"DTD",v:get("DTD",ph,300)})).filter(x=>mds<=x.v),
+           ...phases.filter(ph=>get("PFM",ph,0)===1).map(ph=>({ph,k:"PFD",v:get("PFD",ph,0)})).filter(x=>mds<=x.v)];
+  if(a.length) out.push({title:"MDS is not deeper than the park or profile depth: the float bails out every cycle",
+    items:a.map(x=>`Phase ${x.ph}: ${x.k}${x.ph} ${x.v} dbar ${x.v===mds?"equals":"is deeper than"} MDS ${mds} dbar${note(x.ph)}`),
+    why:"During the descent the float checks MDS after the fall pump. As soon as it is deeper than MDS it aborts straight to ascent, so it never finishes the descent, never parks, and every cycle of these phases bails out. With PFD at or below MDS the fall to the profile depth hits MDS and aborts the same way. The piloting guide: DTD should always be less than MDS. Set MDS deeper than every DTD (and PFD), or make DTD shallower.",
+    keys:["MDS",...a.map(x=>x.k+x.ph)]});
+  // 2. deeper than the float is rated for
+  const b=[], bk=[];
+  if(mds>o.maxmds){b.push(`MDS ${mds} dbar is deeper than the ${o.maxmds} dbar allowed for the ${o.float} (rated ${rated} dbar)`);bk.push("MDS");}
+  for(const ph of phases){
+    const dtd=get("DTD",ph,300); if(dtd>rated){b.push(`DTD${ph} ${dtd} dbar is deeper than the rated ${rated} dbar${note(ph)}`);bk.push("DTD"+ph);}
+    const pfd=get("PFD",ph,0); if(get("PFM",ph,0)===1&&pfd>rated){b.push(`PFD${ph} ${pfd} dbar (PFM${ph} 1) is deeper than the rated ${rated} dbar${note(ph)}`);bk.push("PFD"+ph);}
+  }
+  if(!get("DDB",null,0)&&get("DDP",null,100)>rated){b.push(`DDP ${get("DDP",null,100)} dbar: the diagnostic dive goes deeper than the rated ${rated} dbar`);bk.push("DDP");}
+  if(get("MTD",null,10)>rated){b.push(`MTD ${get("MTD",null,10)} dbar: the start trigger is deeper than the rated ${rated} dbar`);bk.push("MTD");}
+  if(b.length) out.push({title:`Deeper than the ${o.float} is rated for`,items:b,keys:bk,
+    why:`MDS is the safety limit that keeps the float above its rated depth: ${rated} dbar for an ${o.float} (ALAMO/ALTO piloting guide; "to avoid loss of float, it is important to be sure that MDS is set correctly"). MDS may go to ${o.maxmds} dbar; park and profile depths must stay within the rated ${rated} dbar.`});
+  // 3. the surface stay ends before Iridium can start
+  const sst=get("SST",null,0);
+  if(sst>0){
+    const air=get("SAM",null,1)?get("SAO",null,1080):0, before=get("SSP",null,20)+air+get("SGT",null,15)*60+get("SPT",null,600);
+    if(sst<before) out.push({title:"The surface stay ends before Iridium starts: no data would be sent",
+      items:[`SST ${sst} s is shorter than SSP ${get("SSP",null,20)} + air assist ${air} + GPS timeout ${get("SGT",null,15)*60} + SPT ${get("SPT",null,600)} = ${before} s`],
+      why:"The surface sequence is SSP, air assist, GPS, surface CTD samples (SPT), then Iridium. If each step runs to its timeout, the surface stay (SST) is over before the float transmits. Make SST longer or the earlier timeouts shorter.",
+      keys:["SST","SSP","SAO","SGT","SPT"]});
+  }
+  // 0. commands with the wrong number of arguments (alamo-cmd's argument forms)
+  if(mission&&mission.format==="command"){
+    let A=[]; try{A=cmdChecks(buildFile()).A;}catch(e){}
+    if(A.length) out.push({title:"Commands the float won't take as meant: wrong number of arguments or unreadable values",items:A,keys:[],
+      why:"Each command needs exactly the arguments in the ALAMO/ALTO Deployment and Piloting Guide: a phase setting takes the phase first (DST 0 750, not DST 750), a mission-wide one takes the value alone (MDS 2100), and each value must be a number in the form alamo-cmd expects (MDS 2100, not MDS 2l00). Older firmware (User Manual v2.2) had no phase argument; v10.x missions do. alamo-cmd warns about these lines, and the simulation ignores them, so the float keeps whatever value it had before and the plot shows the mission without them."});
+  }
+  // 5. more settings that lose the float
+  const mtd=get("MTD",null,10);
+  if(mtd>=mds) out.push({title:"The start trigger is not shallower than MDS",items:[`MTD ${mtd} dbar ${mtd===mds?"equals":"is deeper than"} MDS ${mds} dbar`],keys:["MTD","MDS"],
+    why:"After the self-test the float sinks and waits until it is deeper than MTD before it starts its mission. With MTD at or below MDS it has to sink past its bailout depth first (or never gets there and waits for MTS). The default MTD is 10 dbar."});
+  const arr=get("ARR",null,10);
+  if(arr<1) out.push({title:"The rise rate is too low: the float may not come back up",items:[`ARR ${arr} cm/s is below the manual's range of 1 to 20`],keys:["ARR"],
+    why:"During the ascent the float only runs its pump again when it rises slower than ARR. With ARR near 0 it never tops up its buoyancy, so it can stall at depth and never surface."});
+  const apm=get("APM",null,FLOAT.apmDefault), aps0=get("APS",null,10), apn=get("APN",null,10), pump=[];
+  if(apm<=0) pump.push(`APM ${apm} s: the ascent pump can't run at all`);
+  else if(apm<aps0) pump.push(`APM ${apm} s is shorter than the first ascent pump APS ${aps0} s: the pump stops before the float has pumped enough to rise`);
+  if(apn<=0) pump.push(`APN ${apn} s: no pump top-ups after the first one (APS), so the float can stall on the way up`);
+  if(pump.length) out.push({title:"The ascent pump can't bring the float up",items:pump,keys:["APM","APN"],
+    why:`During the ascent the float pumps for APS, then in APN-on / APF-off cycles whenever it rises slower than ARR, until it reaches ASD or the pump has run for APM in total (manual, Determining Surface Conditions). The ${o.float} default APM is ${FLOAT.apmDefault} s; the manual says it should not be modified in normal operation.`});
+  if(get("SET",null,15)===0) out.push({title:"Iridium is off (SET 0): the float can't send data or take commands",items:["SET 0 = no satellite (manual)"],keys:["SET"],
+    why:"With SET 0 the float never calls Iridium, so no profile is ever sent and no remote command can reach it, including one to fix this setting."});
+  const used=phases.filter(ph=>!ran.size||ran.has(ph)), up0=used.length?used:phases;
+  const deepest=Math.max(0,...up0.map(ph=>get("DTD",ph,300)),...up0.filter(ph=>get("PFM",ph,0)===1).map(ph=>get("PFD",ph,0)));
+  const aps=get("APS",null,10);
+  if(deepest>=1000&&aps<=10) out.push({title:"The first ascent pump is too short to bring the float up from depth",items:[`APS ${aps} s with profiles from ${deepest} dbar`],keys:["APS"],
+    why:`ALAMO/ALTO piloting guide: an APS of 10 s saves power at shallow depths but is insufficient to bring the float back to the surface from 1000 m or more. MRV recommends APS ${FLOAT.apsRec} for an ${FLOAT.type} near ${FLOAT.rated} m.`});
+  if(phases.length){
+    const sh=phases.map(ph=>({ph,v:get("DTD",ph,300)})).sort((x,y)=>x.v-y.v)[0], asd0=get("ASD",null,2);
+    if(asd0>=sh.v) out.push({title:"ASD is not shallower than the park depth: the float would 'surface' under water",items:[`ASD ${asd0} dbar, DTD${sh.ph} ${sh.v} dbar${note(sh.ph)}`],keys:["ASD","DTD"+sh.ph],
+      why:"The float switches to the Surface state as soon as it is shallower than ASD. At or below park depth that happens at once, so it tries GPS and Iridium under water: no fix, no data, no commands."});
+  }
+  const ict=get("ICT",null);
+  if(get("ICM",null,0)&&ict!==undefined&&ict>0) out.push({title:"The ice threshold is above 0 °C: the float would find ice in open water",items:[`ICT ${ict/100} °C (manual default -1.65 °C)`],keys:["ICT"],
+    why:`With the ice algorithm on, the float declares ice when the water near the surface is at or below ICT and stays under. Above 0 °C that is most of the ocean, so it may not surface until the urgency rule (ILT, ${get("ILT",null,180)} days without sending) lets it.`});
+  // 4. a surface threshold the pressure reading may never get under
+  const asd=get("ASD",null,2);
+  if(asd<1) out.push({title:"ASD is too shallow: the float may never decide it has surfaced",items:[`ASD ${asd} dbar is below 1 dbar (manual default 2)`],keys:["ASD"],
+    why:"The manual: the granularity of the depth threshold can cause conditions where the sensor readings prevent the transition to the Surface state. The float would keep pumping until APM runs out and may not get a GPS fix or send data."});
+  return out;
+}
+function renderAlarm(m){
+  const al=alarms(m,opts()), box=$("alarm"), was=!box.hidden;
+  box.hidden=!al.length;
+  $("alarmbody").innerHTML=al.map(x=>`<div class="one"><h2>&#9888; ${esc(x.title)}</h2><ul>${x.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul><p>${esc(x.why)}</p></div>`).join("");
+  if(al.length&&!was){box.classList.remove("pulse");void box.offsetWidth;box.classList.add("pulse");}
+  const badKeys=new Set(al.flatMap(x=>x.keys));
+  document.querySelectorAll("input.bad").forEach(i=>{const k=i.id.replace(/^[pq]-/,"");if(!badKeys.has(k)) i.classList.remove("bad");});
+  for(const k of badKeys) for(const id of ["p-"+k,"q-"+k]){const i=$(id); if(i) i.classList.add("bad");}
+}
+function rerun(){
+  if(!mission) return;
+  const o=opts();
+  const mNow=model(true,o.sensor); runNow=simulate(mNow,o); runNow.m=mNow;
+  const changed=Object.keys(S.edits).length>0;
+  if(changed){const mo=model(false,o.sensor); runOrig=simulate(mo,o); runOrig.m=mo;} else runOrig=null;
+  $("lgorig").style.display=changed?"":"none";
+  renderSummary(); drawTS(); renderCycles(); renderSchem(); renderSave(); renderAlarm(mNow); save();
+  const u=$("upd"), d=new Date();
+  u.textContent=`Plot updated ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`+(lastChange?` · ${lastChange}`:"");
+  u.classList.add("flash"); clearTimeout(u._t); u._t=setTimeout(()=>u.classList.remove("flash"),700);
+  lastChange="";
+}
+function renderSummary(){
+  const r=runNow, st=phaseStats(r), so=runOrig?phaseStats(runOrig):null, o=opts();
+  const nCh=Object.keys(S.edits).length;
+  const np=x=>x.cycles.filter(c=>!c.diag).length, nNow=np(r), nOrig=runOrig?np(runOrig):0;
+  $("headline").textContent=`${nNow} profiles in ${o.days} days`+(nCh?` with ${nCh} change${nCh>1?"s":""}`:"");
+  const was=(a,b)=>so&&a!==b?`<span class="was">was ${esc(b)}</span>`:"";
+  const figs=[];
+  figs.push(`<div class="fig"><b>${nNow}</b><span>profiles in ${o.days} days${r.cycles.some(c=>c.diag)?" after the diagnostic dive":""}</span>${runOrig?was(String(nNow),String(nOrig)):""}</div>`);
+  for(const ph of r.m.phases){
+    const s=st[ph], so2=so&&so[ph];
+    const now=s?fdur(s.sum/s.n):"never runs", before=so?(so2?fdur(so2.sum/so2.n):"never runs"):now;
+    const park=r.m.get("DTD",ph,300), prof=s?Math.round(s.last.prof):null;
+    figs.push(`<div class="fig"><b style="color:${pcol(ph)}">${esc(now)}</b><span>phase ${ph} cycle · ${s?s.n:0} of ${r.m.get("MNM",ph,1)} run · park ${park}${prof!=null?` · profile ${prof}`:""} dbar</span>${was(now,before)}</div>`);
+  }
+  $("figs").innerHTML=figs.join("");
+  const w=[...new Set([...staticWarnings(r.m,o),...r.warns,...r.cycles.flatMap(c=>c.notes)])];
+  let cc={W:[],N:[]}; if(mission.format==="command") try{cc=cmdChecks(buildFile());}catch(e){}
+  $("warns").innerHTML=w.map(x=>`<li>${esc(x)}</li>`).join("")+cc.W.map(x=>`<li class="ac">alamo-cmd: ${esc(x)}</li>`).join("")
+    +cc.N.map(x=>`<li class="nt">alamo-cmd note: ${esc(x)}</li>`).join("");
+}
+function renderCycles(){
+  const rows=runNow.cycles.slice(0,1000).map(c=>`<tr><td>${c.diag?"diag":c.n}</td><td>${c.diag?"–":c.phase}</td><td>${c.diag?"–":c.mpc}</td><td>${fdate(c.start)}</td><td>${Math.round(c.park)}</td><td>${(c.parkS/3600).toFixed(1)}</td><td>${c.diag?"–":fdur(c.stages.descend)}</td><td>${c.diag?"–":c.parkSeeks||0}</td><td>${Math.round(c.prof)}</td><td>${fdate(c.surf)}</td><td>${fdur(c.end-c.start)}</td><td>${c.ctd}</td></tr>`);
+  $("cyc").innerHTML=`<thead><tr><th>Profile</th><th>Phase</th><th>Cycle</th><th>Descent starts</th><th>Park dbar</th><th>Park h</th><th>Descent state</th><th>Park seeks</th><th>Profile dbar</th><th>Surfaces</th><th>Cycle length</th><th>CTD records</th></tr></thead><tbody>${rows.join("")}</tbody>`
+    +(runNow.cycles.length>1000?`<caption class="note">First 1000 of ${runNow.cycles.length} profiles</caption>`:"");
+}
+
+/* time series */
+const STATE={"power-up":"powered up, waiting for the start trigger","at-trigger":"deployed, sinking past MTD","mission-start":"waiting for the MTT depth check (or MTS)","diag-ddp":"diagnostic dive: sinking to DDP","diag-pump-on":"diagnostic dive: sinking to DDP (or DDS)","diag-pump-off":"diagnostic dive: return pump (DDF)","diag-wait":"diagnostic dive: DDC wait",
+ "descend":"at the surface","start-stage":"descend start stage: valve open to DSD (or DST)","fall-stage":"descend fall stage: fall pump (DFT)","calibration":"descend calibration wait (DCT)","seek":"descent seek + DSW wait","at-park":"sinking to park pressure","bailout":"sinking past MDS","park-end":"parked (PTD / PTH / PTO, park seeks)",
+ "at-profile-depth":"falling to profile pressure (PFD)","fall-timeout":"falling to PFD (cut off by PFT)","surfaced":"rising (ARR), CTD profiling","surf-SSP":"surface: profiling and pumping (SSP)","surf-air":"surface: air bladder assist","surf-gps":"surface: GPS fix","surf-SPT":"surface: CTD samples (SPT)","surf-tx":"surface: Iridium","surf-gps2":"surface: second GPS fix","phase-change":"at the surface","sim-end":"at the surface"};
+function depthAt(ev,t){
+  let lo=0,hi=ev.length-1; if(t<=ev[0].t) return [ev[0].d,0]; if(t>=ev[hi].t) return [ev[hi].d,hi];
+  while(hi-lo>1){const mid=(lo+hi)>>1; if(ev[mid].t<=t) lo=mid; else hi=mid;}
+  const a=ev[lo],b=ev[hi],f=b.t>a.t?(t-a.t)/(b.t-a.t):0; return [a.d+(b.d-a.d)*f,hi];
+}
+function drawTS(){
+  const svg=$("ts"), W=svg.clientWidth||800, H=Math.round(Math.min(460,Math.max(260,W*0.42)));
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("height",H);
+  const ev=runNow.ev; if(!ev.length){svg.innerHTML="";return;}
+  const t0=ev[0].t, tN=Math.max(ev[ev.length-1].t,runOrig?runOrig.ev[runOrig.ev.length-1].t:0);
+  const [va,vb]=view||[t0,tN];
+  const ml=52,mr=12,mt=26,mb=30, pw=W-ml-mr, ph=H-mt-mb;
+  const maxD=Math.max(10,...ev.filter(e=>e.t>=va&&e.t<=vb).map(e=>e.d),...(runOrig?runOrig.ev.filter(e=>e.t>=va&&e.t<=vb).map(e=>e.d):[]))*1.06;
+  const X=t=>ml+pw*(t-va)/((vb-va)||1), Y=d=>mt+ph*d/maxD;
+  const out=[];
+  // y grid
+  const ystep=[1,2,5,10,20,25,50,100,200,250,500,1000].find(s=>maxD/s<=6)||1000;
+  for(let d=0;d<=maxD;d+=ystep) out.push(`<line x1="${ml}" x2="${W-mr}" y1="${Y(d)}" y2="${Y(d)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(d)+4}" text-anchor="end">${d}</text>`);
+  // x ticks
+  const span=(vb-va)/86400, steps=[1/24,2/24,3/24,6/24,12/24,1,2,5,7,10,14,30,60,90,180,365];
+  const st=steps.find(s=>span/s<=Math.max(2,W/110))||365;
+  const first=Math.ceil((va-t0)/86400/st)*st;
+  for(let k=first;k*86400+t0<=vb+1;k+=st){
+    const t=t0+k*86400, x=X(t), lab=st<1?fdate(t).slice(5):fdate(t).slice(5,10);
+    out.push(`<line x1="${x}" x2="${x}" y1="${mt}" y2="${H-mb}" stroke="var(--line)"/><text x="${x}" y="${H-mb+16}" text-anchor="middle">${lab}</text>`);
+  }
+  out.push(`<text x="12" y="${mt+ph/2}" transform="rotate(-90 12 ${mt+ph/2})" text-anchor="middle">pressure (dbar)</text>`);
+  // phase strip
+  let seg=null; const segs=[];
+  for(const c of runNow.cycles){ if(seg&&seg.p===c.phase) seg.b=c.end; else {seg={p:c.phase,a:c.start,b:c.end};segs.push(seg);} }
+  for(const s of segs){
+    const a=Math.max(X(s.a),ml), b=Math.min(X(s.b),W-mr); if(b<=a) continue;
+    out.push(`<rect x="${a}" y="4" width="${b-a}" height="14" fill="${pcol(s.p)}" opacity=".85"/>`);
+    if(b-a>60) out.push(`<text x="${(a+b)/2}" y="15" text-anchor="middle" style="fill:#fff;font-weight:700">${s.p<0?"diag":"phase "+s.p}</text>`);
+  }
+  // lines
+  const path=evs=>{
+    const pts=[]; let i0=0; while(i0<evs.length-1&&evs[i0+1].t<va) i0++;
+    for(let i=i0;i<evs.length;i++){const e=evs[i]; pts.push([X(e.t),Y(e.d)]); if(e.t>vb) break;}
+    if(pts.length>pw*4){ // keep min/max per pixel column
+      const cols=new Map(); for(const [x,y] of pts){const k=Math.round(x),c=cols.get(k); if(!c) cols.set(k,[y,y]); else {c[0]=Math.min(c[0],y);c[1]=Math.max(c[1],y);}}
+      return "M"+[...cols].map(([x,[a,b]])=>`${x},${a.toFixed(1)}L${x},${b.toFixed(1)}`).join("L");
+    }
+    return "M"+pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join("L");
+  };
+  out.push(`<defs><clipPath id="clip"><rect x="${ml}" y="${mt-2}" width="${pw}" height="${ph+4}"/></clipPath></defs>`);
+  if(runOrig) out.push(`<path d="${path(runOrig.ev)}" fill="none" stroke="var(--mute)" stroke-width="1.4" opacity=".55" clip-path="url(#clip)"/>`);
+  out.push(`<path d="${path(ev)}" fill="none" stroke="var(--blue)" stroke-width="1.6" clip-path="url(#clip)"/>`);
+  for(const e of ev) if(e.kind==="phase-change"&&e.t>=va&&e.t<=vb) out.push(`<circle cx="${X(e.t)}" cy="${Y(e.d)}" r="4" fill="var(--orange)"><title>${esc(fdate(e.t)+": "+e.note)}</title></circle>`);
+  out.push(`<line id="hl" x1="0" x2="0" y1="${mt}" y2="${H-mb}" stroke="var(--ink)" stroke-dasharray="3 3" visibility="hidden"/><circle id="hd" r="4.5" fill="var(--blue)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/><rect id="sel" y="${mt}" height="${ph}" fill="var(--blue)" opacity=".15" visibility="hidden"/>`);
+  out.push(`<rect id="hit" x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent"/>`);
+  svg.innerHTML=out.join("");
+  svg._geo={X,Y,va,vb,ml,pw};
+}
+function tsPointer(e){
+  const svg=$("ts"),g=svg._geo; if(!g||!runNow) return null;
+  const r=svg.getBoundingClientRect(), x=Math.min(Math.max(e.clientX-r.left,g.ml),g.ml+g.pw);
+  return {x,t:g.va+(x-g.ml)/g.pw*(g.vb-g.va)};
+}
+let drag=null;
+function initChart(){
+  const svg=$("ts");
+  svg.addEventListener("pointermove",e=>{
+    const p=tsPointer(e); if(!p) return;
+    const [d,i]=depthAt(runNow.ev,p.t), nx=runNow.ev[i], g=svg._geo;
+    const cyc=runNow.cycles.find(c=>p.t>=c.start&&p.t<=c.end);
+    const hl=$("hl"),hd=$("hd"); if(!hl) return;
+    hl.setAttribute("x1",p.x);hl.setAttribute("x2",p.x);hl.setAttribute("visibility","visible");
+    hd.setAttribute("cx",p.x);hd.setAttribute("cy",g.Y(d));hd.setAttribute("visibility","visible");
+    $("readout").innerHTML=`<b>${esc(fdate(p.t))} UTC</b> · ${Math.round(d)} dbar · ${esc(STATE[nx.kind]||nx.kind)}`+(cyc?(cyc.diag?" · diagnostic dive":` · profile ${cyc.n}, phase ${cyc.phase} cycle ${cyc.mpc}`):"")+(nx.note&&nx.kind!=="descend"?` · <span>next: ${esc(nx.note)}</span>`:"");
+    if(drag){const s=$("sel"),a=Math.min(drag.x,p.x),b=Math.max(drag.x,p.x);s.setAttribute("x",a);s.setAttribute("width",b-a);s.setAttribute("visibility","visible");}
+  });
+  svg.addEventListener("pointerleave",()=>{for(const id of ["hl","hd"]) if($(id)) $(id).setAttribute("visibility","hidden");});
+  svg.addEventListener("pointerdown",e=>{const p=tsPointer(e); if(p){drag=p; svg.setPointerCapture(e.pointerId);}});
+  svg.addEventListener("pointerup",e=>{
+    const p=tsPointer(e), d=drag; drag=null; if($("sel")) $("sel").setAttribute("visibility","hidden");
+    if(p&&d&&Math.abs(p.x-d.x)>8){view=[Math.min(d.t,p.t),Math.max(d.t,p.t)];drawTS();}
+  });
+  svg.addEventListener("dblclick",()=>{view=null;drawTS();});
+  $("unzoom").addEventListener("click",()=>{view=null;drawTS();});
+  const ro=new ResizeObserver(()=>{ if(runNow) drawTS(); }); ro.observe($("ts").parentElement);
+}
+
+/* sampling schematic */
+function sampling(m,c,down,up){
+  const {get}=m;
+  const every=(dc,sc,span,secs)=>{const dd=get(dc,null,0)||0, dt=get(sc,null,0)||0; return {dbar:dd,s:dt,secs,n:Math.floor((dd?span/dd:0)+(dt?secs/dt:0))};};
+  const pdt=get("PDT",null,0)||0;
+  const ssi=(get("SSI",null,0)||0)/1000, spt=get("SPT",null,0)||0, psi=(get("PSI",null,0)||0)/1000;
+  return {phase:c.phase,park:c.park,prof:c.prof,parkS:c.parkS,parkN:c.parkN,psi,parkSeeks:c.parkSeeks||0,
+    parkStored:pdt>0?Math.floor(c.parkS/pdt):0,pdt,
+    desc:{...every("DDD","DDT",c.park,c.stages.descend),wake:(get("DSI",null,0)||0)/1000},
+    asc:{...every("ADD","ADT",c.prof,c.prof/up),every:(get("ASI",null,0)||0)/1000},
+    zones:c.zones, ctf:m.sensor==="seabird"?get("CTF",null,2):0, mds:get("MDS",null,2000),
+    surf:{spt,ssi,n:ssi>0?Math.floor(spt/ssi):0}};
+}
+const ZC=["#2196f3","#17becf","#9467bd","#e377c2","#ff7f0e"];
+function schemSVG(s){
+  const W=640,H=440,top=92,bot=34,left=60, ymax=Math.max(s.prof,s.park,10)*1.12, Y=d=>top+(H-top-bot)*d/ymax;
+  const col={Descent:150,Park:280,Profile:425,Surface:540}, o=[];
+  o.push(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sampling scheme, phase ${s.phase}">`);
+  o.push(`<defs><marker id="ar${s.phase}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>`);
+  o.push(`<line x1="${left}" x2="${W-10}" y1="${Y(0)}" y2="${Y(0)}" stroke="#17becf" stroke-width="2"/>`);
+  for(let i=0;i<=5;i++){const d=ymax*i/5;o.push(`<text x="${left-6}" y="${Y(d)+4}" text-anchor="end">${Math.round(d)}</text>`);}
+  o.push(`<text x="14" y="${(H+top)/2}" transform="rotate(-90 14 ${(H+top)/2})" text-anchor="middle">pressure (dbar)</text>`);
+  for(const [n,x] of Object.entries(col)) o.push(`<text x="${x}" y="22" text-anchor="middle" class="h">${n}</text>`);
+  const ref=(d,lab,c,dash)=>o.push(`<line x1="${left}" x2="${W-10}" y1="${Y(d)}" y2="${Y(d)}" stroke="${c}" stroke-dasharray="${dash}"/><text x="${W-12}" y="${Y(d)-4}" text-anchor="end">${esc(lab)}</text>`);
+  ref(s.park,`park ${s.park.toFixed(0)} dbar`,"var(--mute)","4 3");
+  if(s.ctf>0) ref(s.ctf,`CTF ${s.ctf} dbar`,"var(--mute)","2 3");
+  if(s.mds<=ymax) ref(s.mds,`MDS bailout ${s.mds}`,"var(--red)","6 3");
+  // descent
+  let x=col.Descent; const d=s.desc;
+  o.push(`<line x1="${x}" x2="${x}" y1="${Y(0)}" y2="${Y(s.park)-6}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ar${s.phase})"/>`);
+  if(d.dbar){const step=d.dbar*Math.max(1,Math.ceil(s.park/d.dbar/25)); for(let k=step;k<s.park;k+=step) o.push(`<line x1="${x-5}" x2="${x+5}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--mute)"/>`);}
+  o.push(`<text x="${x+10}" y="${Y(s.park/2)}">about ${d.n} samples</text><text x="${x+10}" y="${Y(s.park/2)+14}">every ${d.dbar} dbar or ${esc(fsec(d.s))}</text><text x="${x+10}" y="${Y(s.park/2)+28}">descent state ${esc(fsec(d.secs))}</text>`);
+  // park
+  x=col.Park;
+  o.push(`<line x1="${x-55}" x2="${x+55}" y1="${Y(s.park)}" y2="${Y(s.park)}" stroke="#2ca02c" stroke-width="3"/>`);
+  const n=Math.min(s.parkN,20); for(let i=0;i<n;i++) o.push(`<circle cx="${x-50+100*(i+.5)/n}" cy="${Y(s.park)}" r="3" fill="#2ca02c"/>`);
+  o.push(`<text x="${x}" y="${Y(s.park)+18}" text-anchor="middle">${s.psi&&s.parkN?`${s.parkN} samples, every ${esc(fsec(s.psi))}`:"no park samples"}</text><text x="${x}" y="${Y(s.park)+32}" text-anchor="middle">for ${esc(fsec(s.parkS))}${s.parkSeeks?`, ${s.parkSeeks} seeks`:""}</text>${s.pdt?`<text x="${x}" y="${Y(s.park)+46}" text-anchor="middle">${s.parkStored} stored (PDT ${esc(fsec(s.pdt))})</text>`:""}`);
+  if(s.prof>s.park+0.5) o.push(`<line x1="${x+60}" x2="${col.Profile-34}" y1="${Y(s.park)}" y2="${Y(s.prof)}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ar${s.phase})"/><text x="${(x+col.Profile)/2-10}" y="${Y((s.park+s.prof)/2)+16}" text-anchor="middle">fall to ${s.prof.toFixed(0)}</text>`);
+  // profile
+  x=col.Profile;
+  let ei=0;
+  s.zones.filter(z=>z.extra).forEach(z=>{const xx=x-62-ei*12; ei++;
+    o.push(`<rect x="${xx}" y="${Y(z.shallow)}" width="8" height="${Math.max(Y(z.deep)-Y(z.shallow),1.5)}" fill="none" stroke="#ff7f0e" stroke-dasharray="3 2"><title>${z.deep} to ${z.shallow} dbar: ${esc(z.label)}, ${z.n} records</title></rect>`);});
+  s.zones.filter(z=>!z.extra).forEach((z,i)=>{
+    const c=ZC[i%ZC.length], y0=Y(z.shallow), y1=Y(z.deep), ty=Math.max((y0+y1)/2,y0+10);
+    o.push(`<rect x="${x-14}" y="${y0}" width="28" height="${Math.max(y1-y0,1.5)}" fill="${c}" opacity=".85"><title>${z.deep} to ${z.shallow} dbar: ${esc(z.label)}, ${z.n} records</title></rect>`);
+    o.push(`<text x="${x+22}" y="${ty}" style="fill:${c};font-weight:700">${esc(z.label)}</text><text x="${x+22}" y="${ty+13}">${z.n} records</text>`);
+  });
+  o.push(`<line x1="${x-24}" x2="${x-24}" y1="${Y(s.prof)}" y2="${Y(0)+6}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ar${s.phase})"/>`);
+  const tot=s.zones.filter(z=>!z.extra).reduce((a,z)=>a+z.n,0);
+  o.push(`<text x="${x}" y="${H-12}" text-anchor="middle">${tot} CTD records · about ${s.asc.n} rise time-series points</text>`);
+  s.zones.filter(z=>z.extra).forEach((z,i)=>o.push(`<text x="${x}" y="${H-26-14*i}" text-anchor="middle" style="fill:#ff7f0e">+ ${z.n} ${esc(z.label)} (dashed)</text>`));
+  // surface
+  x=col.Surface;
+  o.push(`<circle cx="${x}" cy="${Y(0)}" r="6" fill="#2ca02c"/><text x="${x}" y="${Y(0)-50}" text-anchor="middle">${s.surf.n} CTD samples</text><text x="${x}" y="${Y(0)-36}" text-anchor="middle">${esc(fsec(s.surf.spt))} at ${esc(fsec(s.surf.ssi))}</text><text x="${x}" y="${Y(0)-22}" text-anchor="middle">then GPS and Iridium</text>`);
+  o.push("</svg>");
+  return o.join("");
+}
+function renderSchem(){
+  const last={}; for(const c of runNow.cycles) if(!c.diag) last[c.phase]=c;
+  const html=Object.values(last).map(c=>{const s=sampling(runNow.m,c,runNow.down,runNow.up);
+    return `<div><h3>Phase ${s.phase}: park ${s.park.toFixed(0)} dbar, profile from ${s.prof.toFixed(0)} dbar</h3>${schemSVG(s)}</div>`;});
+  $("schem").innerHTML=html.join("")||`<p class="note">No dive cycles in this run.</p>`;
+}
+
+/* parameter table */
+function describe(key){
+  const {base,idx}=splitKey(key), e=MEANING[key]||MEANING[base];
+  const p=mission.params.get(key);
+  let mean=e?e.m:(p&&p.comment)||"(not described here)";
+  if(idx) mean+=TABLED.has(base)?` (period ${idx})`:` (phase ${idx})`;
+  if(e&&(e.d||e.r)) mean+=` [manual:${e.d?` default ${e.d}`:""}${e.d&&e.r?";":""}${e.r?` range ${e.r[0]} to ${e.r[1]}`:""}]`;
+  return {section:e?e.s:"Other",mean,fileNote:p&&p.comment&&e&&p.comment.toLowerCase()!==e.m.toLowerCase()?p.comment:""};
+}
+function paramRows(){
+  const rows=[...mission.params.values()].map(p=>({key:p.key,base:p.base,orig:p.value,unit:p.unit||DEFAULT_UNITS[p.base]||"",...describe(p.key),used:p.base in SIM_USES}));
+  const have=new Set(rows.map(r=>r.base));
+  for(const code of ADDABLE) if(!have.has(code)) rows.push({key:code,base:code,orig:undefined,unit:DEFAULT_UNITS[code]||"",...describe(code),used:true,assumed:SIM_USES[code]});
+  const order=Object.fromEntries(SECTIONS.map((s,i)=>[s,i]));
+  const nat=k=>k.replace(/\d+/g,d=>d.padStart(4,"0"));
+  return rows.sort((a,b)=>(order[a.section]-order[b.section])||nat(a.key).localeCompare(nat(b.key)));
+}
+let ROWS=[];
+function renderParams(){
+  ROWS=paramRows();
+  const q=$("q").value.trim().toLowerCase(), show=$("show").value, out=[];
+  let sec=null;
+  for(const r of ROWS){
+    const ch=r.key in S.edits;
+    if(show==="used"&&!r.used) continue;
+    if(show==="changed"&&!ch) continue;
+    if(q&&!(r.key.toLowerCase().includes(q)||r.mean.toLowerCase().includes(q)||r.fileNote.toLowerCase().includes(q))) continue;
+    if(r.section!==sec){sec=r.section;out.push(`<tr class="sec"><th colspan="5">${esc(sec)}</th></tr>`);}
+    const v=ch?S.edits[r.key]:(r.orig===undefined?"":r.orig);
+    const ph=r.orig===undefined?`not set: sim uses ${r.assumed}`:"";
+    out.push(`<tr data-k="${esc(r.key)}" class="${ch?"changed":""} ${r.orig===undefined?"unset":""}"><td class="code">${esc(r.key)}</td>`
+      +`<td class="val"><input id="p-${esc(r.key)}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(r.key)} value" spellcheck="false"></td>`
+      +`<td>${esc(r.unit)}</td><td class="mean">${esc(r.mean)}${r.fileNote?`<small>file: ${esc(r.fileNote)}</small>`:""}</td>`
+      +`<td class="used">${r.used?"sim ":""}${FACTORY.has(r.base)?'<span class="fac" title="Factory-set - do not use (piloting manual)">factory</span> ':""}<button class="rs" type="button" data-reset="${esc(r.key)}" ${ch?"":"hidden"}>Undo${r.orig!==undefined?` (${esc(r.orig)})`:""}</button></td></tr>`);
+  }
+  $("ptab").innerHTML=`<thead><tr><th>Code</th><th>Value</th><th>Unit</th><th>Meaning</th><th>Used</th></tr></thead><tbody>${out.join("")||`<tr><td colspan="5">No settings match.</td></tr>`}</tbody>`;
+  if(runNow&&runNow.m) renderAlarm(runNow.m);
+}
+const QPH=[["MNM","cycles in phase"],["MNS","next phase"],["DTD","park pressure, dbar"],["DSD","start stage ends at, dbar"],["DST","start stage timeout, s"],["DFT","fall pump time, s"],["DCT","calibration wait after fall pump, s"],["PTO","time at park, s"],["PTH","profile hour mask (overrides PTO)"],["PFM","fall before profile (1 = on)"],["PFD","profile start pressure, dbar"],["PFT","fall timeout, s"],["PFV","fall valve time override, s"]];
+const QGL=[["MPS","start phase"],["MDS","bailout pressure, dbar"],["MTD","start trigger, dbar"],["MTT","start check interval, ms"],["MTS","start-up timeout, s"],["DDS","diag dive timeout, s"],["DDP","diag dive pressure, dbar"],["DDF","diag return pump, s"],["DCM","descent seeks (1 = on)"],["DCA","number of descent seeks"],["DSW","wait after each seek, s"],["PSM","park seeks (1 = on)"],["PST","park seek interval, s"],["PSW","wait after park seek, s"],["ARR","rise rate, cm/s"],["ASD","ascent ends at, dbar"],["SSP","surface pumping, s"],["SAO","air assist timeout, s"],["SGT","GPS timeout, min"],["SPT","surface CTD time, s"],["SET","Iridium timeout, min"],["PSI","park sample interval, ms"]];
+const SECS=new Set(["DCT","DST","DFT","PTO","PFT","PFV","MTS","SST","DSW","PST","PSW","DDS","DDF","SSP","SPT","SAO"]);
+function cur(key){ if(key in S.edits) return S.edits[key]; const p=mission.params.get(key); return p?p.value:""; }
+function hint(key){
+  const base=splitKey(key).base, v=num(cur(key));
+  if(v===undefined) return "";
+  if(SECS.has(base)&&v>=60) return "= "+fdur(v);
+  if(base==="PSI"&&v>=60000) return "= "+fdur(v/1000);
+  return "";
+}
+function qInput(key,label){
+  const base=splitKey(key).base, p=mission.params.get(key), bp=base!==key&&cur(base)!==""?cur(base):"";
+  const ph=p?"":bp!==""?`not set: uses ${base} ${bp}`:`not set: ${SIM_USES[base]||""}`;
+  return `<input id="q-${esc(key)}" data-k="${esc(key)}" class="${key in S.edits?"chg":""}" value="${esc(cur(key))}" placeholder="${esc(ph)}" aria-label="${esc(key+" "+label)}" title="${esc(describe(key).mean)}" spellcheck="false"><small id="h-${esc(key)}">${esc(hint(key))}</small>`;
+}
+function renderQuick(){
+  const phases=model(true).phases;
+  $("pgrid").innerHTML=`<thead><tr><th></th>${phases.map(p=>`<th style="color:${pcol(p)}">Phase ${p}</th>`).join("")}</tr></thead><tbody>`
+    +QPH.map(([c,l])=>`<tr><th scope="row"><b>${c}</b>${esc(l)}</th>${phases.map(p=>`<td>${qInput(c+p,l)}</td>`).join("")}</tr>`).join("")+"</tbody>";
+  $("qglob").innerHTML=QGL.map(([c,l])=>`<label for="q-${c}"><span><b>${c}</b> ${esc(l)}</span>${qInput(c,l)}</label>`).join("");
+}
+let timer=null, lastChange="";
+function onEdit(key,value,src){
+  const p=mission.params.get(key), orig=p?p.value:undefined, v=value.trim();
+  if((orig===undefined&&v==="")||v===orig) delete S.edits[key]; else S.edits[key]=v;
+  const tr=document.querySelector(`tr[data-k="${CSS.escape(key)}"]`);
+  if(tr){tr.classList.toggle("changed",key in S.edits); const b=tr.querySelector("[data-reset]"); if(b) b.hidden=!(key in S.edits);}
+  for(const id of ["p-"+key,"q-"+key]){ const el=$(id); if(el&&el!==src&&el.value!==value) el.value=value; }
+  if($("q-"+key)) $("q-"+key).classList.toggle("chg",key in S.edits);
+  if($("h-"+key)) $("h-"+key).textContent=hint(key);
+  lastChange=`${key} ${orig===undefined?"(not set)":orig} → ${v===""?"(not set)":v}`;
+  clearTimeout(timer); timer=setTimeout(rerun,150);
+}
+
+/* export */
+function changeList(){
+  return Object.entries(S.edits).map(([k,v])=>{const p=mission.params.get(k);return {k,v,old:p?p.value:undefined};});
+}
+function buildFile(){
+  const ch=changeList(), stamp=fdate(Date.now()/1000)+" UTC";
+  const head=[";===================================================================================================",
+    `; Edited in the float mission simulator ${stamp}`,`; from ${S.name||"mission"}`,
+    ...(ch.length?ch.map(c=>`;   ${c.k.padEnd(6)} ${c.old===undefined?"(added)":c.old} -> ${c.v}`):[";   no changes"]),
+    ";==================================================================================================="];
+  let lines;
+  if(mission.format==="command"){
+    lines=mission.lines.slice();
+    for(const c of ch){
+      const p=mission.params.get(c.k); if(!p||p.line<0) continue;
+      const raw=lines[p.line], si=raw.indexOf(";"), body=si<0?raw:raw.slice(0,si), rest=si<0?"":raw.slice(si);
+      const re=p.idx?/^(\s*\S+\s+\S+\s+)(\S+)(\s*)/:/^(\s*\S+\s+)(\S+)(\s*)/;
+      lines[p.line]=body.replace(re,(m,a,old,sp)=>{const nv=c.v;const pad=Math.max(1,old.length+sp.length-nv.length);return a+nv+(rest?" ".repeat(pad):"");})+rest;
+    }
+    const added=ch.filter(c=>!mission.params.has(c.k));
+    if(added.length) lines.push(";---------------------------------------------------------------------------------------------------","; Added in the float mission simulator",...added.map(c=>{const {base,idx}=splitKey(c.k), cmd=idx&&(PHASED.has(base)||TABLED.has(base))?`${base} ${idx} ${c.v}`:`${c.k} ${c.v}`; return `${cmd.padEnd(16)}; ${describe(c.k).mean}`;}));
+    while(lines.length&&lines[lines.length-1]==="") lines.pop();
+  } else {
+    lines=["MIC 99          ;               reset all commands to default"];
+    for(const r of paramRows()){
+      const v=r.key in S.edits?S.edits[r.key]:r.orig; if(v===undefined||/^(MSN|MPC|DNS|PNS|ASN|SFN|SSN)$/.test(r.key)) continue;
+      const {base,idx}=splitKey(r.key), cmd=idx?`${base} ${idx} ${v}`:`${r.key} ${v}`;
+      lines.push(`${cmd.padEnd(16)}; ${r.unit?`[${r.unit}]`.padEnd(14):"".padEnd(14)} ${r.mean}`);
+    }
+  }
+  return head.join("\n")+"\n"+lines.join("\n")+"\n";
+}
+function defaultName(){
+  const base=(S.name||"mission").replace(/\.[^.]+$/,"");
+  const d=new Date(); return `${base}_edited_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
+}
+function renderSave(){
+  if(!$("newname").dataset.touched) $("newname").value=defaultName();
+  const n=Object.keys(S.edits).length;
+  $("savebtn").textContent=n?`Save as new mission file (${n} change${n>1?"s":""})`:"Save as new mission file";
+  if($("preview").closest("details").open) $("preview").value=buildFile();
+}
+function saveFile(){
+  let name=$("newname").value.trim().replace(/[\\/:*?"<>|]+/g,"_");
+  if(!name){$("status").textContent="Give the new file a name first.";return;}
+  if(!/\.[A-Za-z0-9]{1,4}$/.test(name)) name+=".txt";
+  if(S.name&&name.toLowerCase()===S.name.toLowerCase()){$("status").textContent="That is the loaded file's name. Choose a new name so the original mission isn't replaced.";return;}
+  const blob=new Blob([buildFile().replace(/\n/g,"\r\n")],{type:"text/plain"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $("status").innerHTML=`<span class="ok">Saved ${esc(name)}</span> to your downloads folder, with ${Object.keys(S.edits).length} change(s) listed in its header.`;
+}
+
+/* load + persist */
+function load(text,name,edits={}){
+  let m;
+  try{m=parseMission(text);}catch(e){$("status").textContent="";alert2(`Couldn't read ${name||"that text"}: ${e.message}`);return false;}
+  mission=m; S.text=text; S.name=name||"pasted mission"; S.edits={...edits}; view=null;
+  $("newname").dataset.touched="";
+  $("mname").textContent=S.name+(m.meta.version?` · version ${m.meta.version}`:"")+(m.meta.serial?` · float ${m.meta.serial}`:"")+` · ${m.params.size} settings`;
+  renderParams(); renderQuick(); lastChange=""; rerun(); return true;
+}
+function alert2(msg){$("warns").innerHTML=`<li>${esc(msg)}</li>`;}
+function save(){
+  S.opts={days:$("days").value,t0:$("t0").value,mode:$("mode").value,down:$("down").value,air:$("air").value,gps:$("gps").value,tx:$("tx").value,sensor:$("sensor").value,water:$("water").value};
+  try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}
+}
+function applyOpts(o){ for(const k of ["days","t0","mode","down","air","gps","tx","sensor","water"]) if(o&&o[k]!=null&&o[k]!=="") $(k).value=o[k]; }
+
+function start(snap){
+  const d=new Date(); $("t0").value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T12:00`;
+  let saved=snap&&snap.text?snap:null;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem(STORE)||"null");}catch(e){}}
+  initChart();
+  $("file").addEventListener("change",e=>{const f=e.target.files[0]; if(f) f.text().then(t=>load(t,f.name)); e.target.value="";});
+  $("ex").addEventListener("click",()=>{$("days").value=60; load(EXAMPLE,"example_mission.txt");});
+  $("usepaste").addEventListener("click",()=>{const t=$("paste").value; if(t.trim()&&load(t,"pasted_mission.txt")) $("pastebox").open=false;});
+  let depth=0;
+  addEventListener("dragenter",e=>{e.preventDefault();depth++;$("drop").style.display="grid";});
+  addEventListener("dragleave",()=>{if(--depth<=0){depth=0;$("drop").style.display="none";}});
+  addEventListener("dragover",e=>e.preventDefault());
+  addEventListener("drop",e=>{e.preventDefault();depth=0;$("drop").style.display="none";const f=e.dataTransfer.files[0]; if(f) f.text().then(t=>load(t,f.name));});
+  $("floatinfo").innerHTML=`<b>${esc(FLOAT.type)}</b><span>rated ${FLOAT.rated} dbar · MDS up to ${FLOAT.maxMDS} dbar</span>`;
+  for(const id of ["days","t0","mode","down","air","gps","tx","sensor","water"]) for(const ev of ["input","change"]) $(id).addEventListener(ev,()=>{lastChange=$(id).closest("label").firstChild.textContent.trim()+" "+$(id).value;clearTimeout(timer);timer=setTimeout(()=>{view=null;rerun();},150);});
+  for(const ev of ["input","change"]){
+    $("ptab").addEventListener(ev,e=>{const tr=e.target.closest("tr[data-k]"); if(tr&&e.target.tagName==="INPUT") onEdit(tr.dataset.k,e.target.value,e.target);});
+    for(const id of ["pgrid","qglob"]) $(id).addEventListener(ev,e=>{const k=e.target.dataset&&e.target.dataset.k; if(k&&e.target.tagName==="INPUT") onEdit(k,e.target.value,e.target);});
+  }
+  $("ptab").addEventListener("click",e=>{const k=e.target.dataset&&e.target.dataset.reset; if(!k) return; delete S.edits[k]; lastChange=`${k} back to ${cur(k)||"(not set)"}`; renderParams(); renderQuick(); rerun(); if($(`p-${k}`)) $(`p-${k}`).focus();});
+  $("q").addEventListener("input",renderParams); $("show").addEventListener("change",renderParams);
+  $("resetall").addEventListener("click",()=>{S.edits={};lastChange="all changes undone";renderParams();renderQuick();rerun();});
+  $("newname").addEventListener("input",()=>{$("newname").dataset.touched="1";});
+  $("savebtn").addEventListener("click",saveFile);
+  $("copybtn").addEventListener("click",async()=>{
+    const t=buildFile();
+    try{await navigator.clipboard.writeText(t);$("status").innerHTML=`<span class="ok">Copied</span> the new mission file text.`;}
+    catch(e){const p=$("preview");p.closest("details").open=true;p.value=t;p.select();$("status").textContent="Copy was blocked: the text is selected in the preview below, press Ctrl+C.";}
+  });
+  $("preview").closest("details").addEventListener("toggle",e=>{if(e.target.open) $("preview").value=buildFile();});
+  const hot=window.claude&&window.claude.hot;
+  if(hot&&hot.snapshot) hot.snapshot(()=>({text:S.text,name:S.name,edits:S.edits,opts:S.opts}));
+  window.loadMissionText=(t,n)=>load(t,n);   // for scripted tests
+  if(saved&&saved.text){applyOpts(saved.opts); load(saved.text,saved.name,saved.edits||{});}
+  else {$("days").value=60; load(EXAMPLE,"example_mission.txt");}
+}
+const HOT=window.claude&&window.claude.hot;
+if(HOT&&HOT.ready) HOT.ready(start); else start((HOT&&HOT.data)||{});
+}
+</script>
+</body>
+</html>
