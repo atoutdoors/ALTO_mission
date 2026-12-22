@@ -24,3 +24,8 @@ You don't need these to use the page.
 
 - [`ALTO_MISSION_SIM_README.md`](ALTO_MISSION_SIM_README.md): every rule the simulator checks, with its source.
 - [`failure_testing.pdf`](failure_testing.pdf): the report from testing the alarms against 70 missions that could lose a float (all 70 caught).
+- [`python/`](python): the command-line tools behind the page and the test. Python 3.10 or later, standard library only.
+  - `alto_mission_sim.py`: the same simulator and checks from the command line: `python python\alto_mission_sim.py mission.txt`.
+  - `alto_pressure_test.py`: reruns the failure testing (see [`ALTO_MISSION_SIM_README.md`](ALTO_MISSION_SIM_README.md#failure-testing)).
+  - `make_bounds.py`: copies alamo-cmd's command limits from its `CmdTable.cpp` into the page and `mission_bounds.py`.
+  - `mission_params.py`, `mission_sampling.py`, `mission_bounds.py`, `baseline_json.py`: helpers that `alto_mission_sim.py` uses.

@@ -1,2 +1,5 @@
 # test outputs hold whole mission files
 *.json
+__pycache__/
+*.pyc
+python/failure_testing.html
