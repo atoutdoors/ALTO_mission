@@ -171,8 +171,8 @@ Ballast change to be neutral at P<sub>t</sub> with the bladder retracted = +B(P<
     <tbody>
       <tr><td>Surface density of the profile</td><td class="num">1023.62 kg/m&sup3;</td><td class="num">1023.62 kg/m&sup3;</td></tr>
       <tr><td>Reserve, bladder full</td><td class="num">+301 g (294 mL)</td><td class="num">+369 g (361 mL)</td></tr>
-      <tr><td>Oil to hover at the surface</td><td class="num">95.9 mL (25%)</td><td class="num">about 28 mL</td></tr>
-      <tr><td>Max depth, bladder retracted</td><td class="num">beyond 2000 dbar</td><td class="num">1189 dbar</td></tr>
+      <tr><td>Oil to hover at the surface</td><td class="num">95.9 mL (25%)</td><td class="num">29.4 mL (8%)</td></tr>
+      <tr><td>Max depth, bladder retracted</td><td class="num">beyond 6000 dbar (profile bottom)</td><td class="num">1189 dbar</td></tr>
       <tr><td>Net buoyancy at 500 dbar, retracted</td><td class="num">&minus;77.5 g</td><td class="num">&minus;9.4 g</td></tr>
     </tbody>
   </table></div>
@@ -216,7 +216,7 @@ Ballast change to be neutral at P<sub>t</sub> with the bladder retracted = +B(P<
     <tbody>
       <tr><td>Subtropical, tropical and subpolar profiles</td><td><span class="tag t-ph">PLACEHOLDER</span></td><td>Smooth analytic curves written for this tool (exponential thermocline plus a salinity minimum). They are not measurements. Upload a CSV of a real cast for real results.</td></tr>
       <tr><td>Target pressure, 500 dbar</td><td><span class="tag t-assume">ASSUMED</span></td><td>The ballast note asks "What is [the] depth that we are targeting (500 m?)". I used 500 dbar as a default.</td></tr>
-      <tr><td>Profile depth, 0 to 2000 dbar</td><td><span class="tag t-assume">ASSUMED</span></td><td>A convenient range. A deeper uploaded profile is used in full.</td></tr>
+      <tr><td>Profile depth, 0 to 6000 dbar</td><td><span class="tag t-assume">ASSUMED</span></td><td>Deep enough for the ALTO preset to reach its equilibrium. Below 1500 dbar the example profiles cool and freshen on a smooth made-up curve. An uploaded profile is used in full to its own depth.</td></tr>
       <tr><td>Oil compressibility and expansion</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Set to zero, as in the APIG model, where oil moves into an external bladder and its volume is treated as fixed.</td></tr>
     </tbody>
   </table></div>
@@ -225,7 +225,7 @@ Ballast change to be neutral at P<sub>t</sub> with the bladder retracted = +B(P<
 <section id="conflicts">
   <h2>Where sources disagree</h2>
   <div class="callout">
-    <p><b>Hull compressibility.</b> The ballast note gives 3.3 &times; 10<sup>&minus;6</sup> /dbar for 2016 ALAMO ballast tests and 2.45 &times; 10<sup>&minus;6</sup> /dbar for an S2A float. The APIG report uses 2.42 &times; 10<sup>&minus;6</sup> /dbar per unit volume for ALTOs and applies it to ALAMOs because ALAMO compressibility was not measured (section 3.1.2 and appendix A.3). The explorer fixes it at 3.3 for ALAMO and 2.42 for ALTO, and the page does not let you change it. Switching #9291 to 2.42 changes its net buoyancy at 2000 dbar, bladder retracted, from &minus;60 g to &minus;45 g in the example profile.</p>
+    <p><b>Hull compressibility.</b> The ballast note gives 3.3 &times; 10<sup>&minus;6</sup> /dbar for 2016 ALAMO ballast tests and 2.45 &times; 10<sup>&minus;6</sup> /dbar for an S2A float. The APIG report uses 2.42 &times; 10<sup>&minus;6</sup> /dbar per unit volume for ALTOs and applies it to ALAMOs because ALAMO compressibility was not measured (section 3.1.2 and appendix A.3). The explorer fixes it at 3.3 for ALAMO and 2.42 for ALTO, and the page does not let you change it. Switching #9291 to 2.42 changes its net buoyancy at 2000 dbar, bladder retracted, from &minus;61 g to &minus;46 g in the example profile.</p>
     <p><b>Thermal expansion.</b> The APIG report uses 8.74 &times; 10<sup>&minus;5</sup> /K. The ballast note lists 7.29 &times; 10<sup>&minus;5</sup> /K for the S2A, 7.03 &times; 10<sup>&minus;5</sup> /K for 6061-T6 aluminium and 8.7 &times; 10<sup>&minus;5</sup> /K for SOLO relative to 19.5 &deg;C. The explorer uses the APIG value.</p>
     <p><b>ALAMO bladder size.</b> 390 mL appears in the ballast note and in the APIG appendix for the temperature-pressure float. The ascent settings table gives 300 mL as the full-bladder volume for an ALAMO. The explorer fixes the ALAMO bladder at 390 mL because it comes from a test of #9291, and the ALTO bladder at 700 mL.</p>
     <p><b>Sign convention.</b> The ballast note prints compressibility as negative. In the APIG report and here it is a positive number meaning the hull shrinks under pressure. Seawater at about 4 to 4.5 &times; 10<sup>&minus;6</sup> /dbar compresses more than the hull, so a sinking float gains buoyancy and settles. That is the stable case.</p>

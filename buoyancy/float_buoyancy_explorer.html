@@ -240,11 +240,12 @@ function makeGrid(P,T,S){
 }
 function exampleProfile(kind){
   var P=[],T=[],S=[];
-  for(var p=0;p<=2000;p+=5){
+  for(var p=0;p<=6000;p+=5){
     var t,s;
-    if(kind==="tropical"){t=3.8+23.5*Math.exp(-p/260)+1.2*Math.exp(-p/1400); s=35.6+0.9*Math.exp(-p/120)-0.55*Math.exp(-Math.pow((p-700)/260,2));}
-    else if(kind==="subpolar"){t=3.2+7.5*Math.exp(-p/380); s=34.1+0.35*(1-Math.exp(-p/350));}
-    else {t=4.5+21*Math.exp(-p/350)+1.5*Math.exp(-p/1500); s=35.4+0.8*Math.exp(-p/150)-0.4*Math.exp(-Math.pow((p-800)/300,2));}
+    var d=1-Math.exp(-Math.max(p-1500,0)/1500);   /* deep-ocean cooling and freshening below 1500 dbar */
+    if(kind==="tropical"){t=3.8+23.5*Math.exp(-p/260)+1.2*Math.exp(-p/1400)-2.2*d; s=35.6+0.9*Math.exp(-p/120)-0.55*Math.exp(-Math.pow((p-700)/260,2))-0.7*d;}
+    else if(kind==="subpolar"){t=3.2+7.5*Math.exp(-p/380)-1.7*d; s=34.1+0.35*(1-Math.exp(-p/350))+0.25*d;}
+    else {t=4.5+21*Math.exp(-p/350)+1.5*Math.exp(-p/1500)-2.5*d; s=35.4+0.8*Math.exp(-p/150)-0.4*Math.exp(-Math.pow((p-800)/300,2))-0.5*d;}
     P.push(p);T.push(t);S.push(s);
   }
   return {P:P,T:T,S:S};
