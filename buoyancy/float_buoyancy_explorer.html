@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Float buoyancy explorer</title>
+<meta name="claude:search" content="Interactive buoyancy model for ALAMO and ALTO profiling floats. Enter mass, volume and bladder size, pick a temperature and salinity profile, and see surface reserve buoyancy, maximum depth with the bladder retracted, and equilibrium depth against oil volume. A ballast what-if panel shows the effect of adding mass or volume. Plotly charts, toggle between float types.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: instrument-panel sidebar of inputs on the left, live readouts and four charts on the right. */
+:root{
+  --bg:#f2f5f6; --panel:#ffffff; --ink:#13232b; --muted:#5a6a72; --line:#d3dce0;
+  --accent:#0a7587; --mod:#c4511a; --good:#23724a; --bad:#b3261e; --grid:rgba(19,35,43,.10);
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1a1f; --panel:#15252c; --ink:#e3edf0; --muted:#8fa3ab; --line:#2a3f48;
+    --accent:#4cc2d6; --mod:#ff9a5c; --good:#5fd08c; --bad:#ff8a80; --grid:rgba(227,237,240,.12);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1a1f; --panel:#15252c; --ink:#e3edf0; --muted:#8fa3ab; --line:#2a3f48;
+  --accent:#4cc2d6; --mod:#ff9a5c; --good:#5fd08c; --bad:#ff8a80; --grid:rgba(227,237,240,.12);
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45}
+h1,h2,h3{text-wrap:balance;margin:0}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.top p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.switch{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;width:220px;height:38px;border:1px solid var(--line);border-radius:19px;background:var(--bg);padding:3px}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch label{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;letter-spacing:.04em;cursor:pointer;color:var(--muted);transition:color .2s}
+.switch .knob{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:16px;background:var(--accent);transition:transform .25s ease}
+.switch input#type-alamo:checked ~ label[for="type-alamo"],
+.switch input#type-alto:checked ~ label[for="type-alto"]{color:#fff}
+.switch input#type-alto:checked ~ .knob{transform:translateX(100%)}
+.switch input:focus-visible ~ .knob{outline:2px solid var(--ink);outline-offset:2px}
+</style>
+<header class="top">
+  <div>
+    <h1>Float buoyancy explorer</h1>
+    <p>Reserve buoyancy at the surface, equilibrium depth with the bladder retracted, and what ballast changes do. <a href="float_buoyancy_sources.html" style="color:var(--accent)">Method and sources</a></p>
+  </div>
+  <div class="switch" role="radiogroup" aria-label="Float type">
+    <input type="radio" name="ftype" id="type-alamo" value="alamo" checked>
+    <input type="radio" name="ftype" id="type-alto" value="alto">
+    <span class="knob"></span>
+    <label for="type-alamo">ALAMO</label>
+    <label for="type-alto">ALTO</label>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:16px 20px 32px;align-items:start}
+@media (max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.card.mod{border-color:var(--mod)}
+.card.mod h2{color:var(--mod)}
+.fld{display:grid;grid-template-columns:1fr 112px;gap:4px 10px;align-items:center;margin-bottom:8px}
+.fld label{font-size:13px}
+.fld small{grid-column:1/-1;color:var(--muted);font-size:11.5px;margin-top:-2px}
+input[type=number],select{width:100%;font:inherit;font-family:var(--font-mono);font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:5px 7px;min-width:0}
+select{font-family:var(--font-body)}
+input[type=file]{font-size:12px;width:100%;color:var(--muted)}
+input.fixed{background:transparent;border-style:dashed;color:var(--muted);cursor:default}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.card.mod input[type=range]{accent-color:var(--mod)}
+.row2{display:grid;grid-template-columns:1fr 112px;gap:10px;align-items:center;margin-bottom:10px}
+.row2 .lab{grid-column:1/-1;font-size:13px;display:flex;justify-content:space-between}
+.row2 .lab span{font-family:var(--font-mono);color:var(--muted)}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:5px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+.card.mod button:hover{border-color:var(--mod)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;border-left:4px solid var(--accent)}
+.tile.bad{border-left-color:var(--bad)}
+.tile.good{border-left-color:var(--good)}
+.tile .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.tile .v{font-family:var(--font-mono);font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .s{font-size:12px;color:var(--muted);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:1280px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 6px 2px}
+.chart .plot{height:400px;width:100%}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+td{font-family:var(--font-mono);font-size:13px}
+td:first-child{font-family:var(--font-body)}
+.up{color:var(--good)} .dn{color:var(--bad)}
+th.m,td.m{color:var(--mod)}
+.notes{color:var(--muted);font-size:12.5px;max-width:92ch}
+.notes p{margin:4px 0}
+#warn{color:var(--bad);font-size:13px;min-height:1em}
+</style>
+
+<div class="wrap">
+  <aside class="side">
+    <section class="card">
+      <h2>Float</h2>
+      <div class="fld"><label for="mass">Mass in air (g)</label><input id="mass" type="number" step="0.1"></div>
+      <div class="fld"><label for="vol">Volume, bladder retracted (mL)</label><input id="vol" type="number" step="0.1"><small>Measured at the reference temperature, 0 dbar.</small></div>
+      <div class="fld"><label for="tref">Reference temperature (&deg;C)</label><input id="tref" type="number" step="0.001"></div>
+      <h2 style="margin-top:14px">Fixed for this float type</h2>
+      <div class="fld"><label for="bladder">Bladder volume, full (mL)</label><input id="bladder" type="number" readonly tabindex="-1" class="fixed"></div>
+      <div class="fld"><label for="khull">Hull compressibility (10<sup>-6</sup>/dbar)</label><input id="khull" type="number" readonly tabindex="-1" class="fixed"><small>Seawater is about 4.4. A hull stiffer than that holds depth.</small></div>
+      <div class="fld"><label for="ahull">Hull thermal expansion (10<sup>-5</sup>/K)</label><input id="ahull" type="number" readonly tabindex="-1" class="fixed"></div>
+      <div class="fld"><label for="diam">Waterline diameter (mm)</label><input id="diam" type="number" readonly tabindex="-1" class="fixed" placeholder="n/a"><small>Used only for the freeboard estimate. No ALTO diameter is on file, so none is shown.</small></div>
+    </section>
+
+    <section class="card">
+      <h2>Water column</h2>
+      <div class="fld"><label for="prof">Profile</label>
+        <select id="prof">
+          <option value="subtropical">Subtropical (example)</option>
+          <option value="tropical">Tropical (example)</option>
+          <option value="subpolar">Subpolar (example)</option>
+          <option value="upload" hidden>Uploaded CSV</option>
+        </select></div>
+      <div class="fld"><label for="csv">Upload CSV</label><input id="csv" type="file" accept=".csv,text/csv"><small>Columns: pressure_dbar or depth_m, temp_C, salinity_psu.</small></div>
+      <div class="fld"><label for="target">Target pressure (dbar)</label><input id="target" type="number" step="5"></div>
+      <div id="warn" role="status"></div>
+    </section>
+
+    <section class="card">
+      <h2>Oil in bladder</h2>
+      <div class="row2">
+        <div class="lab">Oil <span id="oil-out"></span></div>
+        <input id="oil" type="range" min="0" max="390" step="0.1">
+        <input id="oil-n" type="number" step="0.1" aria-label="Oil in bladder (mL)">
+      </div>
+      <div class="btns"><button type="button" id="oil-target">Set to hold target</button><button type="button" id="oil-surface">Set to hover at surface</button></div>
+    </section>
+
+    <section class="card mod">
+      <h2>What if: add mass or volume</h2>
+      <div class="row2">
+        <div class="lab">Added mass (g) <span id="dm-out"></span></div>
+        <input id="dm" type="range" min="-300" max="300" step="1">
+        <input id="dm-n" type="number" step="1" aria-label="Added mass (g)">
+      </div>
+      <div class="row2">
+        <div class="lab">Added volume (mL) <span id="dv-out"></span></div>
+        <input id="dv" type="range" min="-300" max="300" step="1">
+        <input id="dv-n" type="number" step="1" aria-label="Added volume (mL)">
+      </div>
+      <div class="btns">
+        <button type="button" id="dm-fit">Ballast to hold target at 0 oil</button>
+        <button type="button" id="dm-reset">Reset</button>
+      </div>
+      <p class="notes" style="margin-top:8px">Negative values remove mass or volume. Added volume follows the hull's compressibility and thermal expansion. Orange shows the modified float against the teal baseline.</p>
+    </section>
+  </aside>
+
+  <main class="main">
+    <div class="tiles" id="tiles"></div>
+
+    <section class="card">
+      <h2>Baseline against modified</h2>
+      <div class="tablewrap"><table id="cmp"></table></div>
+    </section>
+
+    <div class="charts">
+      <div class="chart"><div id="p-ts" class="plot"></div></div>
+      <div class="chart"><div id="p-net" class="plot"></div></div>
+      <div class="chart"><div id="p-eq" class="plot"></div></div>
+      <div class="chart"><div id="p-res" class="plot"></div></div>
+    </div>
+
+    <section class="notes">
+      <p>Net buoyancy = in-situ density &times; float volume &minus; mass. Float volume is the hull, corrected for compression and temperature, plus the oil in the bladder. A float sinks until net buoyancy changes from negative above to positive below. That stable crossing is its equilibrium depth. A crossing the other way is unstable.</p>
+      <p>Density uses the UNESCO EOS-80 equation. The hull model follows the WHOI APIG depth-control report (rev 0.3): oil is treated as incompressible. Bladder size, compressibility and thermal expansion are fixed for each float type (ALAMO 3.3, ALTO 2.42 &times;10<sup>-6</sup>/dbar). The ALAMO preset is the #9291 tall-tank test (8508.1 g dry, 145 g wet at 25.272 &deg;C, 28.127 PSU) with a 390 mL bladder. The ALTO preset is a placeholder built from the report's 18.3 L hull, 18.9 kg park mass and 700 mL full bladder: replace its mass and volume with your float's measured values. Bladder size, compressibility, thermal expansion and diameter are fixed for each float type. The example profiles are illustrative, not measurements. Every equation, input value and reference is on the <a href="float_buoyancy_sources.html" style="color:var(--accent)">method and sources page</a>.</p>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<script>
+//MODEL-START
+/* ---------- seawater density: UNESCO EOS-80 ---------- */
+function rhoW(t){return 999.842594+6.793952e-2*t-9.095290e-3*t*t+1.001685e-4*t*t*t-1.120083e-6*t**4+6.536332e-9*t**5;}
+function rho0(S,t){
+  var A=0.824493-4.0899e-3*t+7.6438e-5*t*t-8.2467e-7*t**3+5.3875e-9*t**4;
+  var B=-5.72466e-3+1.0227e-4*t-1.6546e-6*t*t, C=4.8314e-4;
+  return rhoW(t)+A*S+B*Math.pow(S,1.5)+C*S*S;
+}
+function secantBulk(S,t,p){
+  var Kw=19652.21+148.4206*t-2.327105*t*t+1.360477e-2*t**3-5.155288e-5*t**4;
+  var K0=Kw+S*(54.6746-0.603459*t+1.09987e-2*t*t-6.1670e-5*t**3)+Math.pow(S,1.5)*(7.944e-2+1.6483e-2*t-5.3009e-4*t*t);
+  var Aw=3.239908+1.43713e-3*t+1.16092e-4*t*t-5.77905e-7*t**3;
+  var A=Aw+S*(2.2838e-3-1.0981e-5*t-1.6078e-6*t*t)+1.91075e-4*Math.pow(S,1.5);
+  var Bw=8.50935e-5-6.12293e-6*t+5.2787e-8*t*t;
+  var B=Bw+S*(-9.9348e-7+2.0816e-8*t+9.1697e-10*t*t);
+  return K0+A*p+B*p*p;
+}
+function density(S,T,Pdbar){var p=Pdbar/10;return rho0(S,T)/(1-p/secantBulk(S,T,p));}
+var LAT=30;
+function depthToPressure(z){
+  var x=Math.pow(Math.sin(LAT*Math.PI/180),2), c1=5.92e-3+x*5.25e-3;
+  return (Math.pow(1-c1,2)-Math.pow((1-c1)-4.42e-6*z,2))/8.84e-6;
+}
+function pressureToDepth(p){
+  var x=Math.pow(Math.sin(LAT*Math.PI/180),2), c1=5.92e-3+x*5.25e-3;
+  return ((1-c1)-Math.sqrt(Math.pow(1-c1,2)-8.84e-6*p))/4.42e-6;
+}
+
+/* ---------- profile on a 1 dbar grid ---------- */
+function makeGrid(P,T,S){
+  var pmax=Math.floor(P[P.length-1]), n=pmax+1;
+  var g={n:n,P:new Float64Array(n),T:new Float64Array(n),S:new Float64Array(n),rho:new Float64Array(n)};
+  var j=0;
+  for(var i=0;i<n;i++){
+    while(j<P.length-2&&P[j+1]<i)j++;
+    var f=(i-P[j])/(P[j+1]-P[j]); f=Math.min(1,Math.max(0,f));
+    g.P[i]=i; g.T[i]=T[j]+f*(T[j+1]-T[j]); g.S[i]=S[j]+f*(S[j+1]-S[j]);
+    g.rho[i]=density(g.S[i],g.T[i],i);
+  }
+  return g;
+}
+function exampleProfile(kind){
+  var P=[],T=[],S=[];
+  for(var p=0;p<=2000;p+=5){
+    var t,s;
+    if(kind==="tropical"){t=3.8+23.5*Math.exp(-p/260)+1.2*Math.exp(-p/1400); s=35.6+0.9*Math.exp(-p/120)-0.55*Math.exp(-Math.pow((p-700)/260,2));}
+    else if(kind==="subpolar"){t=3.2+7.5*Math.exp(-p/380); s=34.1+0.35*(1-Math.exp(-p/350));}
+    else {t=4.5+21*Math.exp(-p/350)+1.5*Math.exp(-p/1500); s=35.4+0.8*Math.exp(-p/150)-0.4*Math.exp(-Math.pow((p-800)/300,2));}
+    P.push(p);T.push(t);S.push(s);
+  }
+  return {P:P,T:T,S:S};
+}
+
+/* ---------- float ---------- */
+/* fl: {m (kg), V0 (m3), Vb (m3), Tref, kh (/dbar), ah (/K)}. Returns hull net buoyancy (kg) on the grid, oil excluded. */
+function hullNet(fl,g){
+  var out=new Float64Array(g.n);
+  for(var i=0;i<g.n;i++){
+    var V=fl.V0*(1-fl.kh*g.P[i])*(1+fl.ah*(g.T[i]-fl.Tref));
+    out[i]=g.rho[i]*V-fl.m;
+  }
+  return out;
+}
+/* Equilibrium pressure for oil (mL): 0 = surface, null = deeper than the profile. */
+function equilibrium(hn,g,oilMl){
+  var o=oilMl*1e-6;
+  if(hn[0]+g.rho[0]*o>=0)return 0;
+  var prev=hn[0]+g.rho[0]*o;
+  for(var i=1;i<g.n;i++){
+    var b=hn[i]+g.rho[i]*o;
+    if(prev<0&&b>=0)return g.P[i-1]+(-prev)/(b-prev);
+    prev=b;
+  }
+  return null;
+}
+function analyse(fl,g,targetP,diamM){
+  var hn=hullNet(fl,g), r0=g.rho[0];
+  var tIdx=Math.min(g.n-1,Math.max(0,Math.round(targetP)));
+  var Bt=hn[tIdx];
+  var res={hn:hn};
+  res.reserveG=(hn[0]+r0*fl.Vb)*1000;
+  res.reserveMl=(hn[0]+r0*fl.Vb)/r0*1e6;
+  res.freeboardCm=diamM>0?(hn[0]+r0*fl.Vb)/(r0*Math.PI*diamM*diamM/4)*100:null;
+  res.oilSurface=-hn[0]/r0*1e6;
+  res.maxDepthP=equilibrium(hn,g,0);
+  res.netTargetG=Bt*1000;
+  res.oilTarget=-Bt/g.rho[tIdx]*1e6;
+  res.rhoTarget=g.rho[tIdx];
+  return res;
+}
+//MODEL-END
+</script>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var PRESETS={
+    alamo:{mass:8508.1,vol:8214.6,tref:25.272,bladder:390,khull:3.3,ahull:8.74,diam:123.8,target:500,dmRange:300,dvRange:300},
+    alto:{mass:18900,vol:18300,tref:20,bladder:700,khull:2.42,ahull:8.74,diam:"",target:500,dmRange:600,dvRange:600}
+  };
+  var grid=null, profLabel="", ftype="alamo";
+
+  function setProfile(P,T,S){grid=makeGrid(P,T,S);}
+  function loadExample(kind){var e=exampleProfile(kind);setProfile(e.P,e.T,e.S);$("warn").textContent="";}
+
+  function parseCSV(text){
+    var lines=text.trim().split(/\r?\n/); if(lines.length<3)throw new Error("The file needs a header row and at least two data rows.");
+    var h=lines[0].split(",").map(function(s){return s.trim().toLowerCase();});
+    function ix(names){for(var i=0;i<names.length;i++){var k=h.indexOf(names[i]);if(k>=0)return k;}return -1;}
+    var ip=ix(["pressure_dbar","pressure","p","pres"]), iz=ix(["depth_m","depth","z"]),
+        it=ix(["temp_c","temperature","temp","t"]), is=ix(["salinity_psu","salinity","sal","s"]);
+    if(it<0||is<0||(ip<0&&iz<0))throw new Error("Columns needed: pressure_dbar or depth_m, temp_C, salinity_psu.");
+    var rows=[];
+    for(var i=1;i<lines.length;i++){
+      var c=lines[i].split(",").map(parseFloat);
+      var p=ip>=0?c[ip]:depthToPressure(c[iz]);
+      if(isFinite(p)&&isFinite(c[it])&&isFinite(c[is]))rows.push([p,c[it],c[is]]);
+    }
+    rows.sort(function(a,b){return a[0]-b[0];});
+    if(rows.length<2)throw new Error("Fewer than two usable rows.");
+    return {P:rows.map(function(r){return r[0];}),T:rows.map(function(r){return r[1];}),S:rows.map(function(r){return r[2];})};
+  }
+
+  function num(id,def){var v=parseFloat($(id).value);return isFinite(v)?v:def;}
+  function readFloat(dm,dv){
+    return {
+      m:(num("mass",0)+dm)/1000,
+      V0:(num("vol",0)+dv)*1e-6,
+      Vb:num("bladder",0)*1e-6,
+      Tref:num("tref",20),
+      kh:num("khull",0)*1e-6,
+      ah:num("ahull",0)*1e-5
+    };
+  }
+  function cv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+  function f1(x,d){return x===null||x===undefined||!isFinite(x)?"n/a":x.toFixed(d===undefined?1:d);}
+  function sgn(x,d){return (x>=0?"+":"\u2212")+Math.abs(x).toFixed(d===undefined?1:d);}
+
+  function syncOilRange(){
+    var b=num("bladder",0); $("oil").max=b; $("oil-n").max=b;
+    var o=Math.min(b,Math.max(0,num("oil-n",0))); $("oil-n").value=o; $("oil").value=o;
+  }
+
+  function render(){
+    if(!grid)return;
+    syncOilRange();
+    var dm=num("dm-n",0), dv=num("dv-n",0), oil=num("oil-n",0), target=num("target",500);
+    var diamM=num("diam",0)/1000;
+    var base=readFloat(0,0), mod=readFloat(dm,dv);
+    var A=analyse(base,grid,target,diamM), B=analyse(mod,grid,target,diamM);
+    $("dm-out").textContent=sgn(dm,0)+" g"; $("dv-out").textContent=sgn(dv,0)+" mL";
+    $("oil-out").textContent=oil.toFixed(1)+" mL ("+(base.Vb>0?(oil/(base.Vb*1e6)*100).toFixed(0):"0")+"%)";
+    var warn="";
+    if(target>grid.n-1)warn="The target is deeper than the profile ("+(grid.n-1)+" dbar).";
+    $("warn").textContent=warn;
+
+    var o=oil*1e-6;
+    function netSurf(fl,an){return (an.hn[0]+grid.rho[0]*o)*1000;}
+    var eqBase=equilibrium(A.hn,grid,oil), eqMod=equilibrium(B.hn,grid,oil);
+
+    /* tiles */
+    var tiles=[
+      {k:"Surface reserve, bladder full",v:sgn(B.reserveG,0)+" g",s:sgn(B.reserveMl,0)+" mL"+(B.freeboardCm!==null?" \u00b7 "+f1(B.freeboardCm,1)+" cm freeboard":""),c:B.reserveG<0?"bad":"good"},
+      {k:"Oil to hover at surface",v:f1(B.oilSurface,1)+" mL",s:base.Vb>0?f1(B.oilSurface/(base.Vb*1e6)*100,0)+"% of bladder":"",c:B.oilSurface>base.Vb*1e6?"bad":""},
+      {k:"Max depth, bladder retracted",v:B.maxDepthP===null?"> "+(grid.n-1)+" dbar":B.maxDepthP<=0?"surface":f1(B.maxDepthP,0)+" dbar",s:B.maxDepthP&&B.maxDepthP>0?"\u2248 "+f1(pressureToDepth(B.maxDepthP),0)+" m":(B.maxDepthP===null?"sinks past the profile":"cannot dive"),c:B.maxDepthP===0?"bad":""},
+      {k:"Oil to hold "+f1(target,0)+" dbar",v:f1(B.oilTarget,1)+" mL",s:B.oilTarget<0?"too light: "+f1(-B.oilTarget,1)+" mL short of retracted":(base.Vb>0?f1(B.oilTarget/(base.Vb*1e6)*100,0)+"% of bladder":""),c:(B.oilTarget<0||B.oilTarget>base.Vb*1e6)?"bad":""},
+      {k:"At current oil ("+oil.toFixed(1)+" mL)",v:eqMod===null?"> "+(grid.n-1)+" dbar":eqMod<=0?"surface":f1(eqMod,0)+" dbar",s:"net at surface "+sgn(netSurf(mod,B),0)+" g",c:""}
+    ];
+    $("tiles").innerHTML=tiles.map(function(t){return '<div class="tile '+(t.c||"")+'"><div class="k">'+t.k+'</div><div class="v">'+t.v+'</div><div class="s">'+t.s+'</div></div>';}).join("");
+
+    /* comparison table */
+    function row(label,a,b,d,fmt,goodWhenUp){
+      var diff=(a!==null&&b!==null&&isFinite(a)&&isFinite(b))?b-a:null;
+      var cls=diff===null||Math.abs(diff)<1e-9?"":(goodWhenUp===null?"":((diff>0)===goodWhenUp?"up":"dn"));
+      return "<tr><td>"+label+"</td><td>"+fmt(a)+"</td><td class='m'>"+fmt(b)+"</td><td class='"+cls+"'>"+(diff===null?"\u2013":(Math.abs(diff)<1e-9?"0":sgn(diff,d)))+"</td></tr>";
+    }
+    var f0=function(x){return f1(x,0);}, f1_=function(x){return f1(x,1);};
+    var depthFmt=function(x){return x===null?"> "+(grid.n-1):x<=0?"surface":f1(x,0);};
+    $("cmp").innerHTML="<thead><tr><th>Quantity</th><th>Baseline</th><th class='m'>Modified</th><th>Change</th></tr></thead><tbody>"+
+      row("Mass (g)",num("mass",0),num("mass",0)+dm,0,f1_,null)+
+      row("Volume (mL)",num("vol",0),num("vol",0)+dv,0,f1_,null)+
+      row("Surface reserve, full bladder (g)",A.reserveG,B.reserveG,1,f0,true)+
+      row("Oil to hover at surface (mL)",A.oilSurface,B.oilSurface,1,f1_,false)+
+      row("Max depth, bladder retracted (dbar)",A.maxDepthP,B.maxDepthP,0,depthFmt,null)+
+      row("Net buoyancy at "+f1(target,0)+" dbar, retracted (g)",A.netTargetG,B.netTargetG,1,f1_,null)+
+      row("Oil to hold "+f1(target,0)+" dbar (mL)",A.oilTarget,B.oilTarget,1,f1_,null)+
+      "</tbody>";
+
+    /* plots */
+    var ink=cv("--ink"), muted=cv("--muted"), grd=cv("--grid"), acc=cv("--accent"), mc=cv("--mod");
+    var cfg={responsive:true,displaylogo:false,modeBarButtonsToRemove:["select2d","lasso2d"]};
+    function lay(title,xt,yt,extra){
+      var l={title:{text:title,font:{size:14,color:ink},x:0.02,xanchor:"left"},
+        paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{family:cv("--font-body"),color:ink,size:12},
+        margin:{l:62,r:24,t:44,b:56},legend:{orientation:"h",y:-0.2,font:{size:11}},hovermode:"closest",
+        xaxis:{title:{text:xt},gridcolor:grd,zerolinecolor:muted,linecolor:grd,mirror:false},
+        yaxis:{title:{text:yt},gridcolor:grd,zerolinecolor:grd,linecolor:grd}};
+      for(var k in extra){l[k]=extra[k];}
+      return l;
+    }
+    /* T/S */
+    Plotly.react("p-ts",[
+      {x:Array.from(grid.T),y:Array.from(grid.P),mode:"lines",name:"Temperature (\u00b0C)",line:{color:"#d1493f",width:2},hovertemplate:"%{x:.2f} \u00b0C at %{y:.0f} dbar<extra></extra>"},
+      {x:Array.from(grid.S),y:Array.from(grid.P),mode:"lines",name:"Salinity (PSU)",xaxis:"x2",line:{color:acc,width:2},hovertemplate:"%{x:.3f} PSU at %{y:.0f} dbar<extra></extra>"}
+    ],lay("Water column","Temperature (\u00b0C)","Pressure (dbar)",{
+      xaxis2:{overlaying:"x",side:"top",title:{text:"Salinity (PSU)"},gridcolor:"rgba(0,0,0,0)",linecolor:grd},
+      yaxis:{title:{text:"Pressure (dbar)"},autorange:"reversed",gridcolor:grd,linecolor:grd},
+      margin:{l:62,r:24,t:70,b:56},
+      shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}]
+    }),cfg);
+
+    /* net buoyancy vs depth */
+    function netTrace(hn,fl,oilMl,name,color,width,dash,grp){
+      var x=new Array(grid.n), oo=oilMl*1e-6;
+      for(var i=0;i<grid.n;i++)x[i]=(hn[i]+grid.rho[i]*oo)*1000;
+      return {x:x,y:Array.from(grid.P),mode:"lines",name:name,legendgroup:grp,line:{color:color,width:width,dash:dash},
+        hovertemplate:name+": %{x:.1f} g at %{y:.0f} dbar<extra></extra>"};
+    }
+    var full=base.Vb*1e6;
+    Plotly.react("p-net",[
+      netTrace(A.hn,base,0,"0 mL, baseline",acc,1,"solid","b0"),
+      netTrace(B.hn,mod,0,"0 mL, modified",mc,1,"dash","m0"),
+      netTrace(A.hn,base,oil,oil.toFixed(1)+" mL, baseline",acc,3,"solid","b2"),
+      netTrace(B.hn,mod,oil,oil.toFixed(1)+" mL, modified",mc,3,"dash","m2")
+    ],lay("Net buoyancy against depth","Net buoyancy (g)   positive rises","Pressure (dbar)",{
+      yaxis:{title:{text:"Pressure (dbar)"},autorange:"reversed",gridcolor:grd,linecolor:grd},
+      shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}]
+    }),cfg);
+
+    /* equilibrium depth vs oil */
+    var N=2000, xs=new Array(N+1), ya=new Array(N+1), ym=new Array(N+1);
+    for(var k=0;k<=N;k++){
+      var ov=full*k/N; xs[k]=ov;
+      ya[k]=equilibrium(A.hn,grid,ov); ym[k]=equilibrium(B.hn,grid,ov);
+    }
+    Plotly.react("p-eq",[
+      {x:xs,y:ya,mode:"lines",name:"Baseline",line:{color:acc,width:2},connectgaps:false,hovertemplate:"%{x:.1f} mL: %{y:.0f} dbar<extra>Baseline</extra>"},
+      {x:xs,y:ym,mode:"lines",name:"Modified",line:{color:mc,width:2,dash:"dash"},connectgaps:false,hovertemplate:"%{x:.1f} mL: %{y:.0f} dbar<extra>Modified</extra>"},
+      {x:[oil],y:[eqBase===null?null:eqBase],mode:"markers",name:"Current oil",marker:{color:acc,size:10,line:{color:ink,width:1.5}},hoverinfo:"skip"},
+      {x:[oil],y:[eqMod===null?null:eqMod],mode:"markers",showlegend:false,marker:{color:mc,size:10,line:{color:ink,width:1.5}},hoverinfo:"skip"}
+    ],lay("Equilibrium depth against oil","Oil in bladder (mL)","Equilibrium pressure (dbar)   0 = surface",{
+      yaxis:{title:{text:"Equilibrium pressure (dbar)   0 = surface"},range:[grid.n-1,-(grid.n-1)*0.03],gridcolor:grd,linecolor:grd},
+      shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}],
+      annotations:[{xref:"paper",yref:"y",x:1,xanchor:"right",y:target,yanchor:"bottom",text:"target",showarrow:false,font:{size:11,color:muted}}]
+    }),cfg);
+
+    /* surface net buoyancy vs oil */
+    var sx=[0,full], sa=[A.hn[0]*1000,(A.hn[0]+grid.rho[0]*base.Vb)*1000], sm=[B.hn[0]*1000,(B.hn[0]+grid.rho[0]*base.Vb)*1000];
+    Plotly.react("p-res",[
+      {x:sx,y:sa,mode:"lines",name:"Baseline",line:{color:acc,width:2},hovertemplate:"%{x:.1f} mL: %{y:.1f} g<extra>Baseline</extra>"},
+      {x:sx,y:sm,mode:"lines",name:"Modified",line:{color:mc,width:2,dash:"dash"},hovertemplate:"%{x:.1f} mL: %{y:.1f} g<extra>Modified</extra>"},
+      {x:[A.oilSurface],y:[0],mode:"markers",name:"Hover at surface",marker:{color:acc,size:10,symbol:"diamond",line:{color:ink,width:1.5}},hovertemplate:"%{x:.1f} mL neutral<extra>Baseline</extra>"},
+      {x:[B.oilSurface],y:[0],mode:"markers",showlegend:false,marker:{color:mc,size:10,symbol:"diamond",line:{color:ink,width:1.5}},hovertemplate:"%{x:.1f} mL neutral<extra>Modified</extra>"}
+    ],lay("Surface net buoyancy against oil","Oil in bladder (mL)","Net buoyancy at the surface (g)",{
+      shapes:[{type:"line",xref:"x",x0:oil,x1:oil,yref:"paper",y0:0,y1:1,line:{color:muted,width:1,dash:"dot"}}]
+    }),cfg);
+  }
+
+  /* ---------- wiring ---------- */
+  var raf=0; function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render);}
+
+  function link(rangeId,numId){
+    $(rangeId).addEventListener("input",function(){$(numId).value=$(rangeId).value;schedule();});
+    $(numId).addEventListener("input",function(){var v=parseFloat($(numId).value);if(isFinite(v)){$(rangeId).value=v;}schedule();});
+  }
+  link("oil","oil-n"); link("dm","dm-n"); link("dv","dv-n");
+
+  ["mass","vol","tref","target"].forEach(function(id){$(id).addEventListener("input",schedule);});
+
+  function applyPreset(kind,keepOil){
+    var p=PRESETS[kind]; ftype=kind;
+    ["mass","vol","tref","bladder","khull","ahull","diam","target"].forEach(function(k){$(k).value=p[k];});
+    $("dm").min=-p.dmRange;$("dm").max=p.dmRange;$("dv").min=-p.dvRange;$("dv").max=p.dvRange;
+    $("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;
+    $("oil").max=p.bladder;
+    var a=analyse(readFloat(0,0),grid,p.target,num("diam",0)/1000);
+    var o=Math.max(0,Math.min(p.bladder,a.oilTarget));
+    $("oil-n").value=o.toFixed(1);$("oil").value=o;
+    render();
+  }
+  document.querySelectorAll('input[name="ftype"]').forEach(function(r){r.addEventListener("change",function(){if(r.checked)applyPreset(r.value);});});
+
+  $("prof").addEventListener("change",function(){
+    if($("prof").value!=="upload")loadExample($("prof").value);
+    render();
+  });
+  $("csv").addEventListener("change",function(){
+    var f=$("csv").files[0]; if(!f)return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var d=parseCSV(String(rd.result)); setProfile(d.P,d.T,d.S);
+        var opt=$("prof").querySelector('option[value="upload"]'); opt.hidden=false; opt.textContent="Uploaded: "+f.name; $("prof").value="upload";
+        $("warn").textContent=""; render();
+      }catch(e){$("warn").textContent=e.message;}
+    };
+    rd.readAsText(f);
+  });
+
+  $("oil-target").addEventListener("click",function(){
+    var a=analyse(readFloat(num("dm-n",0),num("dv-n",0)),grid,num("target",500),num("diam",0)/1000);
+    var o=Math.max(0,Math.min(num("bladder",0),a.oilTarget)); $("oil-n").value=o.toFixed(1);$("oil").value=o;render();
+  });
+  $("oil-surface").addEventListener("click",function(){
+    var a=analyse(readFloat(num("dm-n",0),num("dv-n",0)),grid,num("target",500),num("diam",0)/1000);
+    var o=Math.max(0,Math.min(num("bladder",0),a.oilSurface)); $("oil-n").value=o.toFixed(1);$("oil").value=o;render();
+  });
+  $("dm-fit").addEventListener("click",function(){
+    var a=analyse(readFloat(0,num("dv-n",0)),grid,num("target",500),num("diam",0)/1000);
+    var d=Math.round(a.netTargetG*10)/10;
+    var lim=parseFloat($("dm").max); if(Math.abs(d)>lim){$("dm").min=-Math.ceil(Math.abs(d)*1.2);$("dm").max=Math.ceil(Math.abs(d)*1.2);}
+    $("dm-n").value=d;$("dm").value=d;render();
+  });
+  $("dm-reset").addEventListener("click",function(){$("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;render();});
+
+  /* re-colour charts when the theme changes */
+  if(window.matchMedia){var mq=matchMedia("(prefers-color-scheme: dark)");(mq.addEventListener?mq.addEventListener("change",schedule):mq.addListener(schedule));}
+  new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+  loadExample("subtropical");
+  applyPreset("alamo");
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
