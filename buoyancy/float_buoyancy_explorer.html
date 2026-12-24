@@ -12,7 +12,7 @@
 /* Layout idea: instrument-panel sidebar of inputs on the left, live readouts and four charts on the right. */
 :root{
   --bg:#f2f5f6; --panel:#ffffff; --ink:#13232b; --muted:#5a6a72; --line:#d3dce0;
-  --accent:#0a7587; --mod:#c4511a; --good:#23724a; --bad:#b3261e; --grid:rgba(19,35,43,.10);
+  --accent:#0a7587; --mod:#c4511a; --good:#23724a; --bad:#b3261e; --warn:#9a5b00; --grid:rgba(19,35,43,.10);
   --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   color-scheme:light;
@@ -20,13 +20,13 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#0e1a1f; --panel:#15252c; --ink:#e3edf0; --muted:#8fa3ab; --line:#2a3f48;
-    --accent:#4cc2d6; --mod:#ff9a5c; --good:#5fd08c; --bad:#ff8a80; --grid:rgba(227,237,240,.12);
+    --accent:#4cc2d6; --mod:#ff9a5c; --good:#5fd08c; --bad:#ff8a80; --warn:#e8b45c; --grid:rgba(227,237,240,.12);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0e1a1f; --panel:#15252c; --ink:#e3edf0; --muted:#8fa3ab; --line:#2a3f48;
-  --accent:#4cc2d6; --mod:#ff9a5c; --good:#5fd08c; --bad:#ff8a80; --grid:rgba(227,237,240,.12);
+  --accent:#4cc2d6; --mod:#ff9a5c; --good:#5fd08c; --bad:#ff8a80; --warn:#e8b45c; --grid:rgba(227,237,240,.12);
   color-scheme:dark;
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -37,6 +37,32 @@ h1,h2,h3{text-wrap:balance;margin:0}
 </style>
 </head>
 <body>
+<style>
+#method-sources{max-width:1120px;margin:0 auto;padding:8px 20px 48px;font-size:15px;line-height:1.6}
+#method-sources .ms-head{border-top:1px solid var(--line);padding-top:24px;margin-bottom:18px}
+#method-sources .ms-head h2{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0;border:0;padding:0}
+#method-sources .ms-toc{margin:8px 0 0;font-size:13px;color:var(--muted)}
+#method-sources a{color:var(--accent)}
+#method-sources section{margin-bottom:34px;scroll-margin-top:16px}
+#method-sources section>h2{font-size:18px;font-weight:600;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+#method-sources h3{font-size:14px;font-weight:600;margin:18px 0 6px}
+#method-sources p{margin:8px 0;max-width:76ch}
+#method-sources ul,#method-sources ol{margin:6px 0;padding-left:22px;max-width:76ch}
+#method-sources li{margin:4px 0}
+#method-sources .eq{margin:10px 0;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;font-family:var(--font-mono);font-size:13.5px;overflow-x:auto;white-space:pre}
+#method-sources .eq .n{float:right;color:var(--muted);margin-left:24px}
+#method-sources .tw{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#method-sources table{border-collapse:collapse;width:100%;font-size:13.5px}
+#method-sources th,#method-sources td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:normal;font-family:var(--font-body);font-size:13.5px;color:var(--ink)}
+#method-sources tr:last-child td{border-bottom:0}
+#method-sources th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;white-space:nowrap}
+#method-sources th.num,#method-sources td.num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+#method-sources code{font-family:var(--font-mono);font-size:12.5px}
+#method-sources .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;padding:1px 7px;border-radius:9px;border:1px solid currentColor;white-space:nowrap}
+#method-sources .t-meas{color:var(--good)} #method-sources .t-doc{color:var(--accent)} #method-sources .t-assume{color:var(--warn)} #method-sources .t-ph{color:var(--mod)}
+#method-sources .callout{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:6px;background:var(--panel);max-width:80ch}
+#method-sources .refs li{margin:8px 0}
+</style>
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
 .top h1{font-size:20px;font-weight:600;letter-spacing:-.01em}
@@ -53,7 +79,7 @@ h1,h2,h3{text-wrap:balance;margin:0}
 <header class="top">
   <div>
     <h1>Float buoyancy explorer</h1>
-    <p>Reserve buoyancy at the surface, equilibrium depth with the bladder retracted, and what ballast changes do. <a href="float_buoyancy_sources.html" style="color:var(--accent)">Method and sources</a></p>
+    <p>Reserve buoyancy at the surface, equilibrium depth with the bladder retracted, and what ballast changes do. <a href="#method-sources" style="color:var(--accent)">Method and sources</a></p>
   </div>
   <div class="switch" role="radiogroup" aria-label="Float type">
     <input type="radio" name="ftype" id="type-alamo" value="alamo" checked>
@@ -88,6 +114,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:5px;padding:6px 10px;cursor:pointer}
 button:hover{border-color:var(--accent)}
 .card.mod button:hover{border-color:var(--mod)}
+.chk{display:flex;gap:8px;align-items:center;margin:-2px 0 8px;font-size:12.5px}
+.chk input{accent-color:var(--mod)}
+.fmcheck{font-size:12.5px;margin-bottom:8px;min-height:1em}
+.fmcheck.good{color:var(--good)} .fmcheck.warn{color:var(--mod)} .fmcheck.bad{color:var(--bad)}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .main{display:flex;flex-direction:column;gap:14px;min-width:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -165,11 +195,19 @@ th.m,td.m{color:var(--mod)}
         <input id="dv" type="range" min="-300" max="300" step="1">
         <input id="dv-n" type="number" step="1" aria-label="Added volume (mL)">
       </div>
+      <div class="row2">
+        <div class="lab">BZ-24 syntactic foam (mL) <span id="fm-out"></span></div>
+        <input id="fm" type="range" min="0" max="500" step="1">
+        <input id="fm-n" type="number" step="1" min="0" aria-label="BZ-24 syntactic foam (mL)">
+      </div>
+      <div class="chk"><input id="fm-wet" type="checkbox"><label for="fm-wet">Assume worst-case water uptake (1% of foam mass)</label></div>
+      <p class="notes" id="fm-info" style="margin:0 0 8px"></p>
+      <div id="fm-check" class="fmcheck" role="status"></div>
       <div class="btns">
         <button type="button" id="dm-fit">Ballast to hold target at 0 oil</button>
         <button type="button" id="dm-reset">Reset</button>
       </div>
-      <p class="notes" style="margin-top:8px">Negative values remove mass or volume. Added volume follows the hull's compressibility and thermal expansion. Orange shows the modified float against the teal baseline.</p>
+      <p class="notes" style="margin-top:8px">Negative mass or volume removes it. Added volume follows the hull's compressibility and thermal expansion. Foam adds its own volume and mass and compresses with the BZ-24 modulus. Orange shows the modified float against the teal baseline.</p>
     </section>
   </aside>
 
@@ -190,9 +228,223 @@ th.m,td.m{color:var(--mod)}
 
     <section class="notes">
       <p>Net buoyancy = in-situ density &times; float volume &minus; mass. Float volume is the hull, corrected for compression and temperature, plus the oil in the bladder. A float sinks until net buoyancy changes from negative above to positive below. That stable crossing is its equilibrium depth. A crossing the other way is unstable.</p>
-      <p>Density uses the UNESCO EOS-80 equation. The hull model follows the WHOI APIG depth-control report (rev 0.3): oil is treated as incompressible. Bladder size, compressibility and thermal expansion are fixed for each float type (ALAMO 3.3, ALTO 2.42 &times;10<sup>-6</sup>/dbar). The ALAMO preset is the #9291 tall-tank test (8508.1 g dry, 145 g wet at 25.272 &deg;C, 28.127 PSU) with a 390 mL bladder. The ALTO preset is a placeholder built from the report's 18.3 L hull, 18.9 kg park mass and 700 mL full bladder: replace its mass and volume with your float's measured values. Bladder size, compressibility, thermal expansion and diameter are fixed for each float type. The example profiles are illustrative, not measurements. Every equation, input value and reference is on the <a href="float_buoyancy_sources.html" style="color:var(--accent)">method and sources page</a>.</p>
+      <p>Density uses the UNESCO EOS-80 equation. The hull model follows the WHOI APIG depth-control report (rev 0.3): oil is treated as incompressible. Bladder size, compressibility and thermal expansion are fixed for each float type (ALAMO 3.3, ALTO 2.42 &times;10<sup>-6</sup>/dbar). The ALAMO preset is the #9291 tall-tank test (8508.1 g dry, 145 g wet at 25.272 &deg;C, 28.127 PSU) with a 390 mL bladder. The ALTO preset is a placeholder built from the report's 18.3 L hull, 18.9 kg park mass and 700 mL full bladder: replace its mass and volume with your float's measured values. Bladder size, compressibility, thermal expansion and diameter are fixed for each float type. The example profiles are illustrative, not measurements. Every equation, input value and reference is on the <a href="#method-sources" style="color:var(--accent)">method and sources page</a>.</p>
     </section>
   </main>
+</div>
+
+
+<div id="method-sources">
+  <div class="ms-head">
+    <h2>Method and sources</h2>
+    <p>How the explorer computes its numbers, and where every input came from.</p>
+    <p class="ms-toc"><a href="#ms-overview">Overview</a> &middot; <a href="#ms-equations">Equations</a> &middot; <a href="#ms-example">Worked example</a> &middot; <a href="#ms-inputs">Inputs and sources</a> &middot; <a href="#ms-conflicts">Disagreements</a> &middot; <a href="#ms-checks">Checks</a> &middot; <a href="#ms-limits">Limits</a> &middot; <a href="#ms-refs">References</a></p>
+  </div>
+
+<section id="ms-overview">
+  <h2>Overview</h2>
+  <p>The model answers two questions for an ALAMO or ALTO profiling float, given its mass, its volume and a temperature and salinity profile.</p>
+  <ul>
+    <li><b>Surface reserve:</b> with the bladder fully inflated at the surface, how much extra water mass the float could displace if pushed fully under.</li>
+    <li><b>Maximum depth:</b> with the bladder fully retracted, the pressure at which the float stops sinking.</li>
+  </ul>
+  <p>Three inputs came from files you supplied: the WHOI APIG depth-control report, the WHOI "ALAMO ballast" note for float #9291, and the ESS data sheet for BZ-grade syntactic foam. The seawater density and depth-pressure formulas are standard published equations. Anything not taken from those sources is labelled as an assumption or a placeholder in the input table.</p>
+</section>
+
+<section id="ms-equations">
+  <h2>Equations</h2>
+  <p>Symbols: <code>m</code> mass in air, <code>V<sub>0</sub></code> hull volume with the bladder retracted at reference temperature <code>T<sub>ref</sub></code> and 0 dbar, <code>V<sub>b</sub></code> full bladder volume, <code>o</code> oil in the bladder, <code>P</code> pressure in dbar, <code>T</code> and <code>S</code> in-situ temperature and practical salinity, <code>&gamma;<sub>h</sub></code> hull compressibility, <code>&alpha;<sub>h</sub></code> hull thermal expansion.</p>
+
+  <h3>1. Volume from weighing</h3>
+  <div class="eq">V = (M<sub>a</sub> &minus; M<sub>w</sub>) / &rho;<sub>w</sub><span class="n">(1)</span></div>
+  <p>M<sub>a</sub> is the weight in air, M<sub>w</sub> the weight in the tank, &rho;<sub>w</sub> the tank water density. This is Archimedes' principle, as written in the ballast note.</p>
+
+  <h3>2. Seawater density</h3>
+  <div class="eq">&rho;(S,T,P) = &rho;(S,T,0) / (1 &minus; p / K(S,T,p)),   p = P / 10 in bar<span class="n">(2)</span></div>
+  <p>&rho;(S,T,0) and the secant bulk modulus K(S,T,p) are the UNESCO 1981 International Equation of State (EOS-80), implemented in both the Python script and the web page. The APIG report's own C code computes in-situ density separately (its section B.4); this model does not reuse that code.</p>
+
+  <h3>3. Hull and bladder volume</h3>
+  <div class="eq">V<sub>hull</sub>(P,T) = V<sub>0</sub> &middot; (1 &minus; &gamma;<sub>h</sub>P) &middot; (1 + &alpha;<sub>h</sub>(T &minus; T<sub>ref</sub>))<span class="n">(3)</span>
+V<sub>float</sub> = V<sub>hull</sub> + o</div>
+  <p>This is the hull term used in the APIG report's buoyancy-curve code (<code>COL_SampleBuoyancy</code>, appendix B.5) and in the telemetry fit (equation 9 in appendix A.1). Oil is treated as incompressible, as in the report.</p>
+
+  <h3>4. Net buoyancy</h3>
+  <div class="eq">B(P, o) = &rho;(S,T,P) &middot; V<sub>float</sub> &minus; m     [kg; positive rises]<span class="n">(4)</span></div>
+  <p>This is the report's excess-volume idea (equation 1) multiplied by density. The report defines excess volume &Delta;V as the displaced volume minus mass divided by in-situ density, which equals B / &rho;.</p>
+
+  <h3>5. Surface reserve buoyancy</h3>
+  <div class="eq">Reserve = B(0, V<sub>b</sub>) = &rho;<sub>sfc</sub>(V<sub>hull,sfc</sub> + V<sub>b</sub>) &minus; m<span class="n">(5)</span>
+Reserve volume = Reserve / &rho;<sub>sfc</sub></div>
+  <p>Surface temperature and salinity are taken from the shallowest sample in the profile. The ballast note computes the same quantity by hand as the full-bladder volume minus the neutral volume at the surface density.</p>
+
+  <h3>6. Oil to hover at the surface, and freeboard</h3>
+  <div class="eq">o<sub>hover</sub> = &minus;B(0, 0) / &rho;<sub>sfc</sub><span class="n">(6)</span>
+Freeboard &asymp; Reserve / (&rho;<sub>sfc</sub> &middot; &pi;D&sup2;/4)<span class="n">(7)</span></div>
+  <p>Equation 7 treats the float as a vertical cylinder of waterline diameter D. It is an estimate, not a measurement.</p>
+
+  <h3>7. Equilibrium depth and stability</h3>
+  <p>For a given oil volume o, B is evaluated on a 1 dbar grid. A float sinks while B is negative and stops where B changes from negative (above) to positive (below). That is a stable equilibrium. A change from positive to negative going down is unstable, which happens only if the hull is more compressible than seawater. If B is already positive at the surface the float stays at the surface. The crossing is located by linear interpolation between grid points.</p>
+  <div class="eq">Max depth = equilibrium pressure with o = 0<span class="n">(8)</span></div>
+
+  <h3>8. Oil or ballast to hold a target pressure</h3>
+  <div class="eq">o<sub>target</sub> = &minus;B(P<sub>t</sub>, 0) / &rho;(P<sub>t</sub>)<span class="n">(9)</span>
+Ballast change to be neutral at P<sub>t</sub> with the bladder retracted = +B(P<sub>t</sub>, 0)<span class="n">(10)</span></div>
+  <p>A negative o<sub>target</sub> means the float is too light to hold that depth even with no oil. In equation 10 a positive value is mass to add and a negative value is mass to remove.</p>
+
+  <h3>9. Depth and pressure</h3>
+  <div class="eq">P = [ (1 &minus; c<sub>1</sub>)&sup2; &minus; ((1 &minus; c<sub>1</sub>) &minus; 4.42&times;10<sup>&minus;6</sup> z)&sup2; ] / 8.84&times;10<sup>&minus;6</sup>,   c<sub>1</sub> = 5.92&times;10<sup>&minus;3</sup> + sin&sup2;&phi; &middot; 5.25&times;10<sup>&minus;3</sup><span class="n">(11)</span></div>
+  <p>This is the Saunders (1981) pressure-depth relation at latitude &phi; = 30&deg;. It is only used to convert uploaded depth columns to pressure and to quote an approximate depth in metres. The latitude is fixed at 30&deg; and is not an input.</p>
+
+  <h3>10. Syntactic foam (BZ-24)</h3>
+  <div class="eq">V<sub>foam</sub>(P) = V<sub>f0</sub> &middot; (1 &minus; &gamma;<sub>f</sub>P)<span class="n">(12)</span>
+m<sub>foam</sub> = &rho;<sub>f</sub> &middot; V<sub>f0</sub>   (&times; 1.01 with worst-case water uptake)<span class="n">(13)</span>
+B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</sub><span class="n">(14)</span></div>
+  <p>V<sub>f0</sub> is the foam volume you set on the slider and &rho;<sub>f</sub> = 390 kg/m&sup3;. The foam's net lift is added to the float's net buoyancy in equation 4. At the surface each mL of foam lifts about 0.63 g. The compressibility &gamma;<sub>f</sub> = 1/K is taken from the data sheet's compressive modulus, with K assumed equal to it: 220 ksi = 1.52 GPa gives &gamma;<sub>f</sub> = 6.6&times;10<sup>&minus;6</sup> /dbar. That is higher than seawater, so foam loses lift slightly faster with depth than the water gains it. Foam thermal expansion is neglected.</p>
+
+  <h3>11. The "what if" panel</h3>
+  <p>Added mass &Delta;m is added to <code>m</code>. Added volume &Delta;V is added to <code>V<sub>0</sub></code>, so it compresses and expands with the hull. Foam volume is added separately by equations 12 to 14. The orange curves repeat every calculation above with those two changes. The "Ballast to hold target" button sets &Delta;m to the value from equation 10 so that the retracted float is neutral at the target.</p>
+</section>
+
+<section id="ms-example">
+  <h2>Worked example, float #9291</h2>
+  <p>Inputs from the ballast note: dry weight 8508.1 g, wet weight 145 g, tall tank at 25.272&nbsp;&deg;C, 28.127 PSU, density 1018.08 kg/m&sup3;, bladder volume change 390 cc.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Quantity</th><th class="num">Ballast note</th><th class="num">Recomputed here</th><th>Comment</th></tr></thead>
+    <tbody>
+      <tr><td>Float volume (eq. 1)</td><td class="num">8215 cc</td><td class="num">8214.6 cc</td><td>(8508.1 &minus; 145) / 1.01808</td></tr>
+      <tr><td>Float density, bladder deflated</td><td class="num">1035.73 kg/m&sup3;</td><td class="num">1035.73 kg/m&sup3;</td><td>8508.1 g / 8214.6 cc</td></tr>
+      <tr><td>Full-bladder volume</td><td class="num">8605 cc</td><td class="num">8604.6 cc</td><td>8214.6 + 390</td></tr>
+      <tr><td>Neutral volume at 1025 kg/m&sup3;</td><td class="num">8300 cc</td><td class="num">8300.6 cc</td><td>8508.1 g / 1.025</td></tr>
+      <tr><td>Reserve at 1025 kg/m&sup3; (hand)</td><td class="num">305 cc</td><td class="num">304.0 cc</td><td>Difference is rounding of the volume in the note</td></tr>
+      <tr><td>At the 8440 g target mass: wet weight</td><td class="num">77 g</td><td class="num">77.0 g</td><td>8440 &minus; 1.01808 &times; 8214.6</td></tr>
+      <tr><td>At the 8440 g target mass: neutral volume</td><td class="num">8234 cc</td><td class="num">8234.1 cc</td><td>8440 g / 1.025</td></tr>
+      <tr><td>At the 8440 g target mass: reserve (hand)</td><td class="num">371 cc</td><td class="num">370.5 cc</td><td>8604.6 &minus; 8234.1</td></tr>
+    </tbody>
+  </table></div>
+  <p>The hand calculations above reproduce the note. The explorer gives somewhat different numbers because it uses a real profile surface instead of a flat 1025 kg/m&sup3;.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Explorer result, subtropical example profile</th><th class="num">8508.1 g</th><th class="num">8440 g</th></tr></thead>
+    <tbody>
+      <tr><td>Surface density of the profile</td><td class="num">1023.62 kg/m&sup3;</td><td class="num">1023.62 kg/m&sup3;</td></tr>
+      <tr><td>Reserve, bladder full</td><td class="num">+301 g (294 mL)</td><td class="num">+369 g (361 mL)</td></tr>
+      <tr><td>Oil to hover at the surface</td><td class="num">95.9 mL (25%)</td><td class="num">29.4 mL (8%)</td></tr>
+      <tr><td>Max depth, bladder retracted</td><td class="num">beyond 6000 dbar (profile bottom)</td><td class="num">1189 dbar</td></tr>
+      <tr><td>Net buoyancy at 500 dbar, retracted</td><td class="num">&minus;77.5 g</td><td class="num">&minus;9.4 g</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Foam example.</b> Adding 108 mL of BZ-24 foam (42 g) to #9291 as weighed gives +369 g of surface reserve, the same as the 8440 g target mass. The retracted float then stops at 1155 dbar instead of sinking past the profile bottom. At the target mass it stopped at 1189 dbar: the foam compresses more than the hull, so it gives up a little lift at depth.</p>
+  <p>The two reserve figures differ from the hand values for two reasons: a surface density of 1023.6 instead of 1025, and the hull warming from the tank temperature of 25.272&nbsp;&deg;C to the 27&nbsp;&deg;C profile surface, which expands it through &alpha;<sub>h</sub>. Neither profile is a measurement of where the float will be deployed.</p>
+</section>
+
+<section id="ms-inputs">
+  <h2>Inputs and their sources</h2>
+  <p>Status tags: <span class="tag t-meas">MEASURED</span> from a test on the float, <span class="tag t-doc">DOCUMENTED</span> taken from a supplied document, <span class="tag t-assume">ASSUMED</span> a choice made here, <span class="tag t-ph">PLACEHOLDER</span> a stand-in to replace with real values.</p>
+  <h3>ALAMO preset</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Parameter</th><th class="num">Value</th><th>Status</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Mass in air</td><td class="num">8508.1 g</td><td><span class="tag t-meas">MEASURED</span></td><td>ALAMO ballast note, test of #9291. The note says this is 68 g over the 8440 g target.</td></tr>
+      <tr><td>Volume, bladder retracted</td><td class="num">8214.6 mL</td><td><span class="tag t-meas">MEASURED</span></td><td>Derived from the note's wet weight of 145 g (equation 1). The note rounds it to 8215 cc.</td></tr>
+      <tr><td>Reference temperature</td><td class="num">25.272 &deg;C</td><td><span class="tag t-meas">MEASURED</span></td><td>Tall-tank temperature in the note. The weighing volume applies at this temperature.</td></tr>
+      <tr><td>Bladder volume</td><td class="num">390 mL</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>The note assumes a 390 cc change, with a question mark on the 4.7% figure. APIG report A.3 also quotes a 390 mL bladder for the temperature-pressure ALAMO, citing Jayne et al.</td></tr>
+      <tr><td>Hull compressibility</td><td class="num">3.3&times;10<sup>&minus;6</sup> /dbar</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>2016 estimates for floats 9001, 9003, 9005, 9115 range 3.297 to 3.419 &times;10<sup>&minus;6</sup> /dbar in the note, which lists them with a minus sign. I used the rounded mean magnitude and treat it as volume shrinking with pressure. See the disagreement section.</td></tr>
+      <tr><td>Hull thermal expansion</td><td class="num">8.74&times;10<sup>&minus;5</sup> /K</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>APIG report, section 3.1.2: the bulk value used in ballasting for the aluminium hull, applied to ALAMOs as well.</td></tr>
+      <tr><td>Waterline diameter</td><td class="num">123.8 mm</td><td><span class="tag t-assume">ASSUMED</span></td><td>The standard hull is built to the A-size sonobuoy limit of 123.82 mm diameter (APIG report A.3). Used as a stand-in for the waterline diameter in the freeboard estimate.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>ALTO preset</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Parameter</th><th class="num">Value</th><th>Status</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Mass in air</td><td class="num">18,900 g</td><td><span class="tag t-ph">PLACEHOLDER</span></td><td>The APIG report's telemetry fit takes 18.9 kg as the displaced mass of an ALTO at park (appendix A.1). That is a fleet-typical value, not a measured dry weight.</td></tr>
+      <tr><td>Hull volume</td><td class="num">18,300 mL</td><td><span class="tag t-ph">PLACEHOLDER</span></td><td>The report refers to an 18.3 L ALTO (section 3.1.2, appendix A.1). I took it as the retracted hull volume.</td></tr>
+      <tr><td>Reference temperature</td><td class="num">20 &deg;C</td><td><span class="tag t-assume">ASSUMED</span></td><td>No reference temperature is given for ALTO volume.</td></tr>
+      <tr><td>Bladder volume</td><td class="num">700 mL</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>The report's ascent settings (section 8.8, Table 37) give the maximum pump time as a full bladder: 700 mL for an ALTO and 300 mL for an ALAMO, at 0.317 mL/s.</td></tr>
+      <tr><td>Hull compressibility</td><td class="num">2.42&times;10<sup>&minus;6</sup> /dbar</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Median of 55 ALTOs from the lab's chain-ballast measurements, interquartile range 2.38 to 2.47 &times;10<sup>&minus;6</sup> /dbar (APIG report, section 3.1.2).</td></tr>
+      <tr><td>Hull thermal expansion</td><td class="num">8.74&times;10<sup>&minus;5</sup> /K</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>APIG report, section 3.1.2.</td></tr>
+      <tr><td>Waterline diameter</td><td class="num">blank</td><td><span class="tag t-assume">ASSUMED</span></td><td>No ALTO diameter was in the supplied documents, so no freeboard is shown for an ALTO. The explorer does not let you enter one.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>BZ-24 syntactic foam</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Parameter</th><th class="num">Value</th><th>Status</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Density</td><td class="num">0.39 &plusmn; 0.03 g/cc (24 &plusmn; 2 lb/ft&sup3;)</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>ESS BZ Grade technical data sheet (ESS260608), BZ-24 row. The model uses 0.39 g/cc.</td></tr>
+      <tr><td>Service depth</td><td class="num">2000 m (6560 ft), 3000 psi (204 bar)</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Data sheet. Used as 2040 dbar in the foam check.</td></tr>
+      <tr><td>Hydrostatic crush</td><td class="num">4640 psi (320 bar)</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Data sheet. Used as 3200 dbar. The sheet says crush depths are at least 1.5 times operating depth.</td></tr>
+      <tr><td>Weight gain</td><td class="num">1% max, 24 h at depth</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Data sheet. Used as an optional extra 1% of foam mass.</td></tr>
+      <tr><td>Compressive modulus</td><td class="num">220 ksi (1.52 GPa)</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Data sheet. See the disagreement section for the printed 1 GPa.</td></tr>
+      <tr><td>Foam compressibility</td><td class="num">6.6&times;10<sup>&minus;6</sup> /dbar</td><td><span class="tag t-assume">ASSUMED</span></td><td>1/K with K taken equal to the 220 ksi uniaxial modulus. The sheet gives no hydrostatic bulk modulus.</td></tr>
+      <tr><td>Standard block</td><td class="num">26.0 L (140 &times; 305 &times; 610 mm)</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Data sheet, standard block size for BZ-24. Used only for the "% of a block" readout.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Water column and other settings</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Item</th><th>Status</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Subtropical, tropical and subpolar profiles</td><td><span class="tag t-ph">PLACEHOLDER</span></td><td>Smooth analytic curves written for this tool (exponential thermocline plus a salinity minimum). They are not measurements. Upload a CSV of a real cast for real results.</td></tr>
+      <tr><td>Target pressure, 500 dbar</td><td><span class="tag t-assume">ASSUMED</span></td><td>The ballast note asks "What is [the] depth that we are targeting (500 m?)". I used 500 dbar as a default.</td></tr>
+      <tr><td>Profile depth, 0 to 6000 dbar</td><td><span class="tag t-assume">ASSUMED</span></td><td>Deep enough for the ALTO preset to reach its equilibrium. Below 1500 dbar the example profiles cool and freshen on a smooth made-up curve. An uploaded profile is used in full to its own depth.</td></tr>
+      <tr><td>Oil compressibility and expansion</td><td><span class="tag t-doc">DOCUMENTED</span></td><td>Set to zero, as in the APIG model, where oil moves into an external bladder and its volume is treated as fixed.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="ms-conflicts">
+  <h2>Where sources disagree</h2>
+  <div class="callout">
+    <p><b>Hull compressibility.</b> The ballast note gives 3.3 &times; 10<sup>&minus;6</sup> /dbar for 2016 ALAMO ballast tests and 2.45 &times; 10<sup>&minus;6</sup> /dbar for an S2A float. The APIG report uses 2.42 &times; 10<sup>&minus;6</sup> /dbar per unit volume for ALTOs and applies it to ALAMOs because ALAMO compressibility was not measured (section 3.1.2 and appendix A.3). The explorer fixes it at 3.3 for ALAMO and 2.42 for ALTO, and the page does not let you change it. Switching #9291 to 2.42 changes its net buoyancy at 2000 dbar, bladder retracted, from &minus;61 g to &minus;46 g in the example profile.</p>
+    <p><b>Thermal expansion.</b> The APIG report uses 8.74 &times; 10<sup>&minus;5</sup> /K. The ballast note lists 7.29 &times; 10<sup>&minus;5</sup> /K for the S2A, 7.03 &times; 10<sup>&minus;5</sup> /K for 6061-T6 aluminium and 8.7 &times; 10<sup>&minus;5</sup> /K for SOLO relative to 19.5 &deg;C. The explorer uses the APIG value.</p>
+    <p><b>ALAMO bladder size.</b> 390 mL appears in the ballast note and in the APIG appendix for the temperature-pressure float. The ascent settings table gives 300 mL as the full-bladder volume for an ALAMO. The explorer fixes the ALAMO bladder at 390 mL because it comes from a test of #9291, and the ALTO bladder at 700 mL.</p>
+    <p><b>Foam modulus.</b> The data sheet prints the BZ-24 modulus as 220 ksi (1 GPa). 220 ksi is 1.52 GPa, and the GPa column also reads 1 for BZ-26 and BZ-28 (290 and 355 ksi, which are 2.0 and 2.4 GPa), so that column looks rounded down. I used the ksi figure. It is also a uniaxial compressive modulus, not a hydrostatic bulk modulus, so using it as K is an assumption. Using 1 GPa would raise the foam compressibility to 1.0&times;10<sup>&minus;5</sup> /dbar. Ask ESS for the hydrostatic bulk modulus if depth matters.</p>
+    <p><b>Sign convention.</b> The ballast note prints compressibility as negative. In the APIG report and here it is a positive number meaning the hull shrinks under pressure. Seawater at about 4 to 4.5 &times; 10<sup>&minus;6</sup> /dbar compresses more than the hull, so a sinking float gains buoyancy and settles. That is the stable case.</p>
+  </div>
+</section>
+
+<section id="ms-checks">
+  <h2>Checks that were run</h2>
+  <ul>
+    <li><b>Density.</b> The implementation gives 1027.67547 and 1023.34306 kg/m&sup3; at 0 dbar for S = 35 and T = 5 and 25 &deg;C, and 1069.48914 and 1062.53817 kg/m&sup3; at 10,000 dbar. These match the UNESCO check values as I recall them from Fofonoff and Millard (1983). I did not retrieve that document in this session, so please confirm against it if the exact numbers matter.</li>
+    <li><b>Two implementations.</b> Without foam, the Python script and the web page agree on the #9291 example: 301.04 g reserve, 95.9 mL to hover, 75.3 mL to hold 500 dbar, and a 1188.8 dbar equilibrium at the 8440 g target mass.</li>
+    <li><b>Foam.</b> For 108 mL of foam on #9291, the page's results (68.4 g surface lift, &minus;8.8 g net at 500 dbar, 1155 dbar equilibrium) match a separate short numpy calculation written for this check. That calculation is not part of the command-line script, which has no foam option.</li>
+    <li><b>Hand check.</b> The note's arithmetic reproduces to within rounding (see the worked example).</li>
+    <li><b>Page render.</b> The web page was loaded in a headless browser with no script errors, and its ALTO preset recalculated correctly.</li>
+  </ul>
+  <p>Not done: no comparison against telemetry or a field dive of a real float, and no independent review of the EOS-80 coefficients beyond the four values above.</p>
+</section>
+
+<section id="ms-limits">
+  <h2>Limits of the model</h2>
+  <ul>
+    <li>It is a static balance. It does not model drag, vertical rate or pump energy, which the APIG report covers.</li>
+    <li>The hull is one effective volume with one compressibility and one thermal expansion. Real floats vary, and the ballast note says volume tolerances are a main source of variation.</li>
+    <li>Foam density is &plusmn;0.03 g/cc, which moves foam lift by about &plusmn;3 g per 100 mL at the surface.</li>
+    <li>The foam depth check uses the equilibrium depth with the oil fully in, the deepest the float can sink. It does not know your mission depth.</li>
+    <li>Foam water uptake is modelled only as a fixed extra 1% of mass, and foam thermal expansion is ignored.</li>
+    <li>Each 1 mL of volume error is about 1 g of buoyancy, and each 1 g of mass error is 1 g. Uncertainty in compressibility matters most at depth.</li>
+    <li>The float is assumed to equilibrate in the profile as given. Real water moves with internal waves and changes between dives.</li>
+    <li>The ALTO mass and volume are placeholders. Replace them with your float's values. Bladder size, compressibility, thermal expansion and diameter are fixed for each float type and cannot be changed in the explorer.</li>
+    <li>The freeboard figure is a cylinder approximation.</li>
+  </ul>
+</section>
+
+<section id="ms-refs">
+  <h2>References</h2>
+  <ol class="refs">
+    <li><b>Supplied document.</b> Ekholm, A. <i>Depth control for ALAMO and ALTO floats: first-descent seek and constant-rate ascent.</i> WHOI Autonomous Profiling Instrument Group, revision 0.3, 2026-11-15 (document rev. 0.4 draft, 2026-11-16). Used for: the plant model (section 3.1, equations 1 and 2), hull compressibility and thermal expansion (3.1.2), the telemetry fit (appendix A.1, equation 9), ALAMO and ALTO hulls and volumes (A.3), the hull term in <code>COL_SampleBuoyancy</code> (B.5), and the full-bladder volumes (section 8.8, Table 37).</li>
+    <li><b>Supplied document.</b> <i>ALAMO ballast.</i> WHOI, December 24, 2026. Test of float #9291, tall-tank conditions, volume calculation, surface buoyancy, target weight, 2016 compressibility estimates (Table 1), S2A, 6061-T6 and SOLO comparisons, and the 2016 surface-ballast table (Table 2). Used for the #9291 inputs and the worked example.</li>
+    <li><b>Supplied document.</b> Engineered Syntactic Systems. <i>BZ Grade microsphere syntactic materials, Technical Data Sheet.</i> ESS260608, &copy; 2026, Stoughton, MA. Used for the BZ-24 density, service and crush pressures, weight gain, modulus and block size.</li>
+    <li><b>Standard reference.</b> UNESCO (1981). <i>Tenth report of the Joint Panel on Oceanographic Tables and Standards.</i> UNESCO Technical Papers in Marine Science 36. The EOS-80 equation of state, after Millero and Poisson (1981), <i>Deep-Sea Research</i> 28A, 625&ndash;629.</li>
+    <li><b>Standard reference.</b> Fofonoff, N. P. and Millard, R. C. (1983). <i>Algorithms for computation of fundamental properties of seawater.</i> UNESCO Technical Papers in Marine Science 44.</li>
+    <li><b>Standard reference.</b> Saunders, P. M. (1981). Practical conversion of pressure to depth. <i>Journal of Physical Oceanography</i> 11, 573&ndash;574.</li>
+    <li><b>Cited by the APIG report, not read directly.</b> Jayne et al. (reference 21 in the report), for the standard ALAMO displacement of about 9 L.</li>
+  </ol>
+  <p>The three standard oceanographic references were written from the published equations and citation details I know, not fetched during this session. Check page and volume numbers before quoting them in a paper.</p>
+</section>
+
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
@@ -258,6 +510,7 @@ function hullNet(fl,g){
   for(var i=0;i<g.n;i++){
     var V=fl.V0*(1-fl.kh*g.P[i])*(1+fl.ah*(g.T[i]-fl.Tref));
     out[i]=g.rho[i]*V-fl.m;
+    if(fl.Vf>0)out[i]+=g.rho[i]*fl.Vf*(1-fl.kf*g.P[i])-fl.mf;   /* syntactic foam: own volume, own mass */
   }
   return out;
 }
@@ -278,6 +531,7 @@ function analyse(fl,g,targetP,diamM){
   var tIdx=Math.min(g.n-1,Math.max(0,Math.round(targetP)));
   var Bt=hn[tIdx];
   var res={hn:hn};
+  res.foamLiftG=fl.Vf>0?(r0*fl.Vf-fl.mf)*1000:0;
   res.reserveG=(hn[0]+r0*fl.Vb)*1000;
   res.reserveMl=(hn[0]+r0*fl.Vb)/r0*1e6;
   res.freeboardCm=diamM>0?(hn[0]+r0*fl.Vb)/(r0*Math.PI*diamM*diamM/4)*100:null;
@@ -295,10 +549,12 @@ function analyse(fl,g,targetP,diamM){
 (function(){
   var $=function(id){return document.getElementById(id);};
   var PRESETS={
-    alamo:{mass:8508.1,vol:8214.6,tref:25.272,bladder:390,khull:3.3,ahull:8.74,diam:123.8,target:500,dmRange:300,dvRange:300},
-    alto:{mass:18900,vol:18300,tref:20,bladder:700,khull:2.42,ahull:8.74,diam:"",target:500,dmRange:600,dvRange:600}
+    alamo:{mass:8508.1,vol:8214.6,tref:25.272,bladder:390,khull:3.3,ahull:8.74,diam:123.8,target:500,dmRange:300,dvRange:300,fmRange:500},
+    alto:{mass:18900,vol:18300,tref:20,bladder:700,khull:2.42,ahull:8.74,diam:"",target:500,dmRange:600,dvRange:600,fmRange:1000}
   };
   var grid=null, profLabel="", ftype="alamo";
+  /* ESS BZ-24 syntactic foam, from the ESS technical data sheet (ESS260608). */
+  var FOAM={dens:390, kf:6.6e-6, serviceDbar:2040, crushDbar:3200, blockMl:26047, gain:0.01};
 
   function setProfile(P,T,S){grid=makeGrid(P,T,S);}
   function loadExample(kind){var e=exampleProfile(kind);setProfile(e.P,e.T,e.S);$("warn").textContent="";}
@@ -322,8 +578,11 @@ function analyse(fl,g,targetP,diamM){
   }
 
   function num(id,def){var v=parseFloat($(id).value);return isFinite(v)?v:def;}
-  function readFloat(dm,dv){
+  function readFloat(dm,dv,fm){
+    fm=fm||0;
+    var wet=$("fm-wet").checked?1+FOAM.gain:1;
     return {
+      Vf:fm*1e-6, kf:FOAM.kf, mf:fm*1e-6*FOAM.dens*wet,
       m:(num("mass",0)+dm)/1000,
       V0:(num("vol",0)+dv)*1e-6,
       Vb:num("bladder",0)*1e-6,
@@ -344,11 +603,23 @@ function analyse(fl,g,targetP,diamM){
   function render(){
     if(!grid)return;
     syncOilRange();
-    var dm=num("dm-n",0), dv=num("dv-n",0), oil=num("oil-n",0), target=num("target",500);
+    var dm=num("dm-n",0), dv=num("dv-n",0), fm=Math.max(0,num("fm-n",0)), oil=num("oil-n",0), target=num("target",500);
     var diamM=num("diam",0)/1000;
-    var base=readFloat(0,0), mod=readFloat(dm,dv);
+    var base=readFloat(0,0,0), mod=readFloat(dm,dv,fm);
     var A=analyse(base,grid,target,diamM), B=analyse(mod,grid,target,diamM);
-    $("dm-out").textContent=sgn(dm,0)+" g"; $("dv-out").textContent=sgn(dv,0)+" mL";
+    $("dm-out").textContent=sgn(dm,0)+" g"; $("dv-out").textContent=sgn(dv,0)+" mL"; $("fm-out").textContent=fm.toFixed(0)+" mL";
+    $("fm-info").textContent=fm>0?(f1(mod.mf*1000,0)+" g of foam at "+FOAM.dens+" kg/m\u00b3. Lift at the surface "+sgn(B.foamLiftG,0)+" g. "+f1(fm/FOAM.blockMl*100,1)+"% of a standard 26.0 L BZ-24 block."):"Density 0.39 g/cc (\u00b10.03), so each 100 mL of foam lifts about 63 g at the surface, \u00b13 g from density tolerance.";
+    /* foam depth check, worst case: oil fully in */
+    var fc=$("fm-check");
+    if(fm>0){
+      var dp=B.maxDepthP===null?null:B.maxDepthP, txt, cls;
+      if(dp===null){txt="Foam check: with the oil fully in, the modified float does not stop within the profile (below "+(grid.n-1)+" dbar). BZ-24 is rated to "+FOAM.serviceDbar+" dbar, crush at "+FOAM.crushDbar+" dbar.";cls="bad";}
+      else if(dp<=0){txt="Foam check: with the oil fully in the modified float stays at the surface and cannot dive.";cls="warn";}
+      else if(dp<=FOAM.serviceDbar){txt="Foam check: with the oil fully in the float stops at "+f1(dp,0)+" dbar, within the BZ-24 rating of "+FOAM.serviceDbar+" dbar.";cls="good";}
+      else if(dp<=FOAM.crushDbar){txt="Foam check: with the oil fully in the float reaches "+f1(dp,0)+" dbar, beyond the BZ-24 service rating of "+FOAM.serviceDbar+" dbar (crush at "+FOAM.crushDbar+" dbar).";cls="warn";}
+      else{txt="Foam check: with the oil fully in the float reaches "+f1(dp,0)+" dbar, beyond the BZ-24 crush pressure of "+FOAM.crushDbar+" dbar.";cls="bad";}
+      fc.textContent=txt; fc.className="fmcheck "+cls;
+    } else {fc.textContent="";fc.className="fmcheck";}
     $("oil-out").textContent=oil.toFixed(1)+" mL ("+(base.Vb>0?(oil/(base.Vb*1e6)*100).toFixed(0):"0")+"%)";
     var warn="";
     if(target>grid.n-1)warn="The target is deeper than the profile ("+(grid.n-1)+" dbar).";
@@ -379,6 +650,8 @@ function analyse(fl,g,targetP,diamM){
     $("cmp").innerHTML="<thead><tr><th>Quantity</th><th>Baseline</th><th class='m'>Modified</th><th>Change</th></tr></thead><tbody>"+
       row("Mass (g)",num("mass",0),num("mass",0)+dm,0,f1_,null)+
       row("Volume (mL)",num("vol",0),num("vol",0)+dv,0,f1_,null)+
+      row("BZ-24 foam added (mL)",0,fm,0,f1_,null)+
+      row("Foam lift at surface (g)",0,B.foamLiftG,1,f1_,null)+
       row("Surface reserve, full bladder (g)",A.reserveG,B.reserveG,1,f0,true)+
       row("Oil to hover at surface (mL)",A.oilSurface,B.oilSurface,1,f1_,false)+
       row("Max depth, bladder retracted (dbar)",A.maxDepthP,B.maxDepthP,0,depthFmt,null)+
@@ -463,7 +736,8 @@ function analyse(fl,g,targetP,diamM){
     $(rangeId).addEventListener("input",function(){$(numId).value=$(rangeId).value;schedule();});
     $(numId).addEventListener("input",function(){var v=parseFloat($(numId).value);if(isFinite(v)){$(rangeId).value=v;}schedule();});
   }
-  link("oil","oil-n"); link("dm","dm-n"); link("dv","dv-n");
+  link("oil","oil-n"); link("dm","dm-n"); link("dv","dv-n"); link("fm","fm-n");
+  $("fm-wet").addEventListener("change",schedule);
 
   ["mass","vol","tref","target"].forEach(function(id){$(id).addEventListener("input",schedule);});
 
@@ -472,6 +746,7 @@ function analyse(fl,g,targetP,diamM){
     ["mass","vol","tref","bladder","khull","ahull","diam","target"].forEach(function(k){$(k).value=p[k];});
     $("dm").min=-p.dmRange;$("dm").max=p.dmRange;$("dv").min=-p.dvRange;$("dv").max=p.dvRange;
     $("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;
+    $("fm").max=p.fmRange;$("fm-n").value=0;$("fm").value=0;
     $("oil").max=p.bladder;
     var a=analyse(readFloat(0,0),grid,p.target,num("diam",0)/1000);
     var o=Math.max(0,Math.min(p.bladder,a.oilTarget));
@@ -498,20 +773,20 @@ function analyse(fl,g,targetP,diamM){
   });
 
   $("oil-target").addEventListener("click",function(){
-    var a=analyse(readFloat(num("dm-n",0),num("dv-n",0)),grid,num("target",500),num("diam",0)/1000);
+    var a=analyse(readFloat(num("dm-n",0),num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var o=Math.max(0,Math.min(num("bladder",0),a.oilTarget)); $("oil-n").value=o.toFixed(1);$("oil").value=o;render();
   });
   $("oil-surface").addEventListener("click",function(){
-    var a=analyse(readFloat(num("dm-n",0),num("dv-n",0)),grid,num("target",500),num("diam",0)/1000);
+    var a=analyse(readFloat(num("dm-n",0),num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var o=Math.max(0,Math.min(num("bladder",0),a.oilSurface)); $("oil-n").value=o.toFixed(1);$("oil").value=o;render();
   });
   $("dm-fit").addEventListener("click",function(){
-    var a=analyse(readFloat(0,num("dv-n",0)),grid,num("target",500),num("diam",0)/1000);
+    var a=analyse(readFloat(0,num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var d=Math.round(a.netTargetG*10)/10;
     var lim=parseFloat($("dm").max); if(Math.abs(d)>lim){$("dm").min=-Math.ceil(Math.abs(d)*1.2);$("dm").max=Math.ceil(Math.abs(d)*1.2);}
     $("dm-n").value=d;$("dm").value=d;render();
   });
-  $("dm-reset").addEventListener("click",function(){$("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;render();});
+  $("dm-reset").addEventListener("click",function(){$("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;$("fm-n").value=0;$("fm").value=0;render();});
 
   /* re-colour charts when the theme changes */
   if(window.matchMedia){var mq=matchMedia("(prefers-color-scheme: dark)");(mq.addEventListener?mq.addEventListener("change",schedule):mq.addListener(schedule));}
