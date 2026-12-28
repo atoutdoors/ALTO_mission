@@ -152,6 +152,7 @@ tr.unset td.val input::placeholder{color:var(--mute)}
 }
 @media(max-width:1149px){#params{padding:22px clamp(16px,2vw,26px);border-bottom:1px solid var(--line)}}
 @media(max-width:600px){section,#wishbox,#params{border-radius:10px;padding:18px 14px}header{padding:22px 0 18px}}
+#about h3{margin:20px 0 6px;font-size:16px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]&&c.closest('table').rows[0].cells[i].textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -283,7 +284,7 @@ tr.unset td.val input::placeholder{color:var(--mute)}
 <section id="about">
  <h2>How this page is made, and its sources</h2>
  <p class="sub">One HTML file of plain HTML, CSS and JavaScript, with no libraries and no server. It models the mission logic in the manuals as a kinematic model, not the float firmware, so times and energy are estimates. Built for ALTO floats rated to 2000 dbar (MDS up to 2100 dbar).</p>
- <details><summary>How the page works</summary>
+ <h3>How the page works</h3>
  <ol class="note" style="margin:8px 0 0 18px">
   <li><b>Parse:</b> the mission text is read line by line as <code>CODE [phase] value ; comment</code>; phase settings (MNM, DTD, PFD, PTO and others) are kept per phase.</li>
   <li><b>Model:</b> each setting's value for a phase, with your edits on top; unset settings take the manual's defaults.</li>
@@ -294,8 +295,7 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <li><b>Save:</b> writes the edited mission back out, keeping the original lines and comments.</li>
  </ol>
  <p class="note">Every edit reruns steps 2 to 6. The mission, your edits and the page settings are kept in this browser's local storage.</p>
- </details>
- <details><summary>The dive simulation</summary>
+ <h3>The dive simulation</h3>
  <ol class="note" style="margin:8px 0 0 18px">
   <li><b>Start:</b> when the float sinks past MTD, or by itself after MTS; the diagnostic dive (DDF, DDP) runs first.</li>
   <li><b>Descent:</b> a start stage to DSD (or until DST), the DFT fall pump, the DCT calibration wait, then DCA seeks each followed by a DSW wait. A float that would pass MDS bails out to the ascent.</li>
@@ -305,8 +305,7 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <li><b>Surface:</b> surface samples, air assist (SAM, SAO), GPS, SPT, Iridium and a second GPS fix, each capped by its timeout.</li>
   <li><b>Next cycle:</b> MNM cycles per phase, then MNS sets the next phase.</li>
  </ol>
- </details>
- <details><summary>Error and alarm checks</summary>
+ <h3>Error and alarm checks</h3>
  <div class="scroll"><table class="stack">
   <thead><tr><th>Level</th><th>What it catches</th><th>Examples</th></tr></thead>
   <tbody>
@@ -316,18 +315,16 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <tr><td>alamo-cmd note</td><td>Values outside the ranges used in past uploads</td><td>SSI outside 5000 to 20000 ms</td></tr>
   </tbody></table></div>
  <p class="note">Each command is checked against alamo-cmd's command table for its number and type of arguments. Ranges come from the manual where it gives them, and from past uploads (2015&ndash;2026) where it doesn't. Phase alarms cover every phase reached through the MPS&ndash;MNS chain, not only the phases the simulated days reach.</p>
- </details>
- <details><summary>Testing</summary>
+ <h3>Testing</h3>
  <div class="scroll"><table class="stack">
   <thead><tr><th>Test</th><th>What it does</th><th>Result</th></tr></thead>
   <tbody>
   <tr><td>Pressure test</td><td>105 fixed missions that could kill or harm a float, 35 of them novice mistakes</td><td>105 of 105 caught (report: failure_testing.pdf)</td></tr>
   <tr><td>Random-value test</td><td>Random settings; works out the expected alarms on its own, including a save and reload</td><td>0 misses in 500 missions (page and Python) and 2000 more (Python)</td></tr>
-  <tr><td>Energy test (energy_test.js)</td><td>46 missions; works out each dive's energy and the lifetimes on its own and compares; 17 direction checks</td><td>46 of 46 match; deliberate errors are caught</td></tr>
+  <tr><td>Energy test (energy_test.js)</td><td>49 missions; works out each dive's energy and the lifetimes on its own and compares; 18 direction checks</td><td>49 of 49 match; deliberate errors are caught</td></tr>
   <tr><td>Energy against the report</td><td>2000 dbar profile, 1000 dbar park, 10-day cycle</td><td>With the November report's 88% usable: SBE 190 dives, 5.0 years (report 185, 5.0); RBR 227, 5.95 (220, 6.0); faulty board 137, 3.55 (132, 3.6)</td></tr>
   </tbody></table></div>
- </details>
- <details><summary>Assumptions and open questions</summary>
+ <h3>Assumptions and open questions</h3>
  <ul class="note" style="margin:8px 0 0 18px">
   <li><b>Pump numbers:</b> only the 4.0 W surface pump power is measured. The 2.5 W per 1000 dbar, 230 s of top-ups per 1000 dbar at ARR 10 (in proportion to ARR), 10 s per descent seek, 24 s of park pumping per day at park and the 2.0 W air pump were set so the report's standard dive uses its measured 6.5 kJ of pumping. Pump current against pressure, or per-dive pump logs, would pin them down.</li>
   <li><b>Fall from park to PFD:</b> taken as a valve opening, with no pump energy.</li>
@@ -335,8 +332,7 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <li><b>Decimal values</b> such as DTD1 0.5 raise an alarm, but the simulation still uses them as written.</li>
   <li><b>Firmware:</b> the v3.6 manual is older than current firmware; settings marked &ldquo;not in the v3.6 manual&rdquo; come from newer mission files.</li>
  </ul>
- </details>
- <details><summary>Sources</summary>
+ <h3>Sources</h3>
  <div class="scroll"><table class="stack">
   <thead><tr><th>Source</th><th>Used for</th></tr></thead>
   <tbody>
@@ -350,7 +346,6 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <tr><td>Micro-ALTO pump measurement (in the November report)</td><td>0.27 A at 14.9 V, about 4 W near the surface</td></tr>
   <tr><td>github.com/atoutdoors/ALTO_mission</td><td>Main page, Python versions, test scripts, failure_testing.pdf</td></tr>
   </tbody></table></div>
- </details>
 </section>
 </div>
 
