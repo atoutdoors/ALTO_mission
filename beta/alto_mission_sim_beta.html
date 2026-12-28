@@ -153,7 +153,8 @@ tr.unset td.val input::placeholder{color:var(--mute)}
 @media(max-width:1149px){#params{padding:22px clamp(16px,2vw,26px);border-bottom:1px solid var(--line)}}
 @media(max-width:600px){section,#wishbox,#params{border-radius:10px;padding:18px 14px}header{padding:22px 0 18px}}
 #about.doc{max-width:760px;margin:24px auto 0;padding:40px 32px 56px;font-size:15px;line-height:1.6;color:var(--ink);border-top:1px solid var(--line);border-bottom:0}
-#about.doc h1{font-size:28px;line-height:1.25;margin:0 0 24px}
+#about.doc h1{font-size:28px;line-height:1.25;margin:0 0 8px}
+#about.doc .byline{color:var(--mute);font-size:14px;margin:0 0 24px}
 #about.doc h2{font-size:21px;line-height:1.3;margin:36px 0 8px}
 #about.doc p{margin:0 0 12px}
 #about.doc ul,#about.doc ol{margin:0 0 14px;padding-left:24px}
@@ -301,7 +302,8 @@ tr.unset td.val input::placeholder{color:var(--mute)}
 </section>
 <p class="note" style="margin:16px 0 32px">Follows the mission logic in the ALAMO/S2-H User's Manual v3.6, as a kinematic model, not the firmware. The float sinks at the descent speed you set and rises at ARR. Start: deeper than MTD at the next MTT check, or MTS runs out. Then the diagnostic dive (DDP or DDS, DDF, DDC; skipped with DDB 1). Each cycle: descend start stage to DSD or DST, fall pump DFT, calibration wait DCT, DCA seeks each followed by DSW; deeper than MDS goes straight to ascent. Park ends at PTD if set, else the next PTH hour, else after PTO, and a park seek's PSW wait is never cut short. PFM 1 falls to PFD within PFT. Ascent to ASD, then SSP, air assist, GPS, SPT, Iridium and a second GPS, capped by SST. Energy is a beta estimate (see Energy use). Not modelled: buoyancy, currents, ice avoidance, failed GPS or Iridium, beacon mode. Where firmware 10.x differs from the manual (CST 1/2/3, DDB, SST), the page follows the firmware file.</p>
 <section id="about" class="doc">
- <h1>ALTO mission simulator (energy beta): how it's made and sources</h1>
+ <h1>ALTO mission simulator (energy beta): how it’s made and sources</h1>
+ <p class="byline">Dec 28, 2026</p>
 
  <h2>Overview</h2>
  <p>The ALTO mission simulator is one self-contained HTML page. You load an ALTO mission file, see what the float would do over time, flag settings that could lose or damage it, and save an edited file. The energy beta adds an estimate of battery use and float lifetime.</p>
@@ -347,14 +349,14 @@ tr.unset td.val input::placeholder{color:var(--mute)}
  </figure>
  <ol>
   <li><b>Parse:</b> the mission text is read line by line as <code>CODE [phase] value ; comment</code>. Phase settings (MNM, DTD, PFD, PTO and others) are stored per phase.</li>
-  <li><b>model():</b> gives each setting's value for a phase, with your edits on top. Unset settings fall back to the manual's defaults.</li>
+  <li><b>model():</b> gives each setting’s value for a phase, with your edits on top. Unset settings fall back to the manual’s defaults.</li>
   <li><b>simulate():</b> steps through the diagnostic dive and each cycle in time order and records every stage.</li>
   <li><b>Checks:</b> setting warnings, novice-mistake warnings, command-format checks against alamo-cmd, and 12 alarms for settings that could lose the float.</li>
-  <li><b>energyRun() (beta only):</b> adds up the energy of every dive and estimates the float's lifetime.</li>
+  <li><b>energyRun() (beta only):</b> adds up the energy of every dive and estimates the float’s lifetime.</li>
   <li><b>Page view:</b> summary cards, the pressure&ndash;time plot with battery left, the energy table, the cycle table and a dive schematic.</li>
   <li><b>Save:</b> <code>buildFile()</code> writes the edited mission back out, keeping the original layout and comments.</li>
  </ol>
- <p>The mission file, your edits and the page settings are saved in the browser's local storage, so the page reopens where you left it.</p>
+ <p>The mission file, your edits and the page settings are saved in the browser’s local storage, so the page reopens where you left it.</p>
 
  <h2>Mission simulation</h2>
  <p>Each dive runs through the stages in the ALAMO/S2-H manual v3.6. The float sinks at the descent speed you set and rises at ARR, so times come from distance over speed.</p>
@@ -380,8 +382,8 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <tr><td>alamo-cmd note</td><td>Values outside ranges used in past uploads</td><td>SSI outside 5000 to 20000 ms</td></tr>
   </tbody></table></div>
  <ul>
-  <li><b>Command format:</b> every command is checked against alamo-cmd's command table for its argument count and type. A decimal where an integer is needed is flagged.</li>
-  <li><b>Bounds:</b> ranges come from the manual where it gives them, and from past uploads (2015&ndash;2026) where it doesn't.</li>
+  <li><b>Command format:</b> every command is checked against alamo-cmd’s command table for its argument count and type. A decimal where an integer is needed is flagged.</li>
+  <li><b>Bounds:</b> ranges come from the manual where it gives them, and from past uploads (2015&ndash;2026) where it doesn’t.</li>
   <li><b>Alarm 8 (phases):</b> checks every phase reached through the MPS-to-MNS chain, not only the phases the simulated days reach.</li>
  </ul>
 
@@ -395,7 +397,7 @@ tr.unset td.val input::placeholder{color:var(--mute)}
   <tr><td>Controller</td><td>Constant drain for the whole dive</td><td>20 mW; +15 mW for a board with the Bluetooth fault</td><td>Yes</td></tr>
   <tr><td>Self-discharge</td><td>Share of nominal energy per year</td><td>1% a year</td><td>Yes</td></tr>
   <tr><td>CTD, SBE 41CP</td><td>1 Hz scans while profiling, plus spot samples</td><td>0.264 J a scan, 0.66 J a spot sample</td><td>Yes</td></tr>
-  <tr><td>CTD, RBR</td><td>Each sample at the CTD table's period</td><td>24 mJ a sample</td><td>Yes</td></tr>
+  <tr><td>CTD, RBR</td><td>Each sample at the CTD table’s period</td><td>24 mJ a sample</td><td>Yes</td></tr>
   <tr><td>Iridium</td><td>Power &times; Iridium time</td><td>0.95 W</td><td>Yes</td></tr>
   <tr><td>GPS</td><td>Power &times; both GPS fix times</td><td>0.096 W</td><td>Yes</td></tr>
   <tr><td>Oil pump power</td><td>Rises with pressure</td><td>4.0 W at the surface + 2.5 W per 1000 dbar</td><td>Surface value only</td></tr>
@@ -404,37 +406,36 @@ tr.unset td.val input::placeholder{color:var(--mute)}
  <p><b>Oil pump time in each dive:</b></p>
  <ul>
   <li><b>APS</b> seconds at the profile start pressure.</li>
-  <li><b>Top-ups</b> during the rise: 230 s per 1000 dbar of profile at ARR 10, scaled with ARR, in APN-second pulses. Pumping is limited to once every APN + APF seconds and stops at APM; the page warns if that can't keep up.</li>
+  <li><b>Top-ups</b> during the rise: 230 s per 1000 dbar of profile at ARR 10, scaled with ARR, in APN-second pulses. Pumping is limited to once every APN + APF seconds and stops at APM; the page warns if that can’t keep up.</li>
   <li><b>SSP</b> seconds at the surface.</li>
   <li><b>DFT</b> seconds, the fall pump, where the start stage ends.</li>
   <li><b>Seeks</b> at park pressure: 10 s for each descent seek, and 24 s for each day at park while park seeks are on (PSM 1). Park pumping follows the time at park, not how often the float checks its depth (PST).</li>
   <li><b>Diagnostic dive:</b> DDF seconds at DDP.</li>
  </ul>
- <p><b>Calibration:</b> the unmeasured pump numbers were set so a 2000 dbar profile with 1000 dbar park and a 10-day cycle uses the report's measured 6.5 kJ of pump energy.</p>
+ <p><b>Calibration:</b> the unmeasured pump numbers were set so a 2000 dbar profile with 1000 dbar park and a 10-day cycle uses the report’s measured 6.5 kJ of pump energy.</p>
  <p><b>Lifetime range:</b> the low end takes 50% usable energy and a controller drain 30% higher; the high end takes 95% usable energy and a drain 30% lower. Only about half of the floats that ran out of battery died within &plusmn;30% of the central estimate, so the range is the better answer. Past the end of the simulated days, the last 20 dives are repeated until the battery runs out. The pressure&ndash;time plot shows the battery left after each dive, and changed missions are compared with the original.</p>
 
  <h2>Testing and validation</h2>
- <p>The checks catch all 105 dangerous test missions and miss nothing in 2500 random ones. Run with the November report's 88% usable energy, the energy estimate is within 4% of the report's lifetimes; the page itself uses 68%.</p>
+ <p>The checks catch all 105 dangerous test missions and miss nothing in 2500 random ones. Run with the November report’s 88% usable energy, the energy estimate is within 4% of the report’s lifetimes; the page itself uses 68%.</p>
  <div class="scroll"><table>
   <thead><tr><th>Test</th><th>What it does</th><th>Result</th></tr></thead>
   <tbody>
   <tr><td>Pressure test (<code>alto_pressure_test.py</code>)</td><td>105 fixed missions that could kill or harm a float, including 35 novice mistakes</td><td>105 of 105 caught, in both the page and the Python version; report in <code>failure_testing.pdf</code></td></tr>
   <tr><td>Random-value test (<code>alto_random_test.py</code>)</td><td>Random settings; works out the expected alarms on its own and compares, including a save-and-reload of the file</td><td>0 misses in 500 missions (page and Python) and 2000 more (Python)</td></tr>
   <tr><td>Mutation check</td><td>Switches alarms off on purpose to prove the random test notices</td><td>7 to 19 of 300 missions flagged as missed</td></tr>
-  <tr><td>Energy test (<code>energy_test.js</code>)</td><td>49 missions; works out each dive's energy and the lifetimes on its own and compares; 18 direction checks</td><td>49 of 49 match; deliberate errors are caught</td></tr>
-  <tr><td>Energy against the report</td><td>Standard Argo dive (2000 dbar profile, 1000 dbar park, 10-day cycle)</td><td>See the table below, run at the report's 88% usable</td></tr>
+  <tr><td>Energy against the report</td><td>Standard Argo dive (2000 dbar profile, 1000 dbar park, 10-day cycle)</td><td>See the table below, run at the report’s 88% usable</td></tr>
   </tbody></table></div>
  <div class="scroll"><table>
   <thead><tr><th>Float</th><th>Pump energy, kJ</th><th>Total per dive, kJ</th><th>Lifetime, dives</th><th>Lifetime, years</th><th>Report</th></tr></thead>
   <tbody>
-  <tr><td>SBE CTD</td><td>6.5</td><td>31.6</td><td>190</td><td>4.96</td><td>185 dives, 5.0 years (135&ndash;220)</td></tr>
-  <tr><td>RBR CTD</td><td>6.5</td><td>26.4</td><td>227</td><td>5.95</td><td>220 dives, 6.0 years (155&ndash;275)</td></tr>
+  <tr><td>SBE CTD</td><td>6.5</td><td>31.6</td><td>190 (141&ndash;226)</td><td>4.96</td><td>185 dives, 5.0 years (135&ndash;220)</td></tr>
+  <tr><td>RBR CTD</td><td>6.5</td><td>26.4</td><td>227 (163&ndash;280)</td><td>5.95</td><td>220 dives, 6.0 years (155&ndash;275)</td></tr>
   <tr><td>SBE, faulty board</td><td>6.5</td><td>44.3</td><td>137</td><td>3.54</td><td>132 dives, 3.6 years</td></tr>
   </tbody></table></div>
- <p>The pressure-test and random-test scripts are in the repository's <code>python/</code> folder. The energy figures were checked in the browser with the beta page.</p>
+ <p>The pressure-test and random-test scripts are in the repository’s <code>python/</code> folder. The energy figures were checked in the browser with the beta page.</p>
 
  <h2>Assumptions and open questions</h2>
- <p>The pump numbers are the weakest part of the estimate: only the surface pump power is measured. Each estimate below can be changed in the page's energy section.</p>
+ <p>The pump numbers are the weakest part of the estimate: only the surface pump power is measured. Each estimate below can be changed in the page’s energy section.</p>
  <div class="scroll"><table>
   <thead><tr><th>Assumption</th><th>Value used</th><th>What would confirm it</th></tr></thead>
   <tbody>
@@ -455,14 +456,13 @@ tr.unset td.val input::placeholder{color:var(--mute)}
  <div class="scroll"><table>
   <thead><tr><th>Source</th><th>Used for</th></tr></thead>
   <tbody>
-  <tr><td>ALAMO/S2-H User's Manual v3.6 (MRV, 2017)</td><td>Mission logic and dive stages, setting meanings, defaults and ranges</td></tr>
+  <tr><td>ALAMO/S2-H User’s Manual v3.6 (MRV, 2017)</td><td>Mission logic and dive stages, setting meanings, defaults and ranges</td></tr>
   <tr><td>ALAMO ALTO Deployment and Piloting Guide (v1.0 and v2.0)</td><td>Value ranges, APS recommendations near rated depth, piloting rules</td></tr>
   <tr><td>ALAMO/ALTO Piloting Manual v0.7</td><td>Piloting practice and safe settings</td></tr>
   <tr><td>alamo-cmd source code (command table and UploadCmdSet.cpp)</td><td>Argument counts and types for each command; commands accepted in either case</td></tr>
   <tr><td>alamo-cmd past uploads, 2015&ndash;2026</td><td>Typical value ranges where the manuals give none</td></tr>
-  <tr><td>&ldquo;Energy use of ALAMO/ALTO floats that ran out of battery&rdquo; (6 Nov 2026)</td><td>Controller and part energies, self-discharge, 6.5 kJ pump energy per dive, Table 7 lifetimes</td></tr>
-  <tr><td>ALAMO/ALTO float energy model (Dec 2026)</td><td>Usable energy 68% of nominal, range 50&ndash;95%; Bluetooth fault drain; how well lifetimes can be predicted</td></tr>
-  <tr><td>Micro-ALTO pump measurement (in the November report)</td><td>0.27 A at 14.9 V, about 4 W near the surface</td></tr>
+  <tr><td>A. Ekholm, &ldquo;Energy use of ALAMO/ALTO floats that ran out of battery&rdquo; (6 Nov 2026)</td><td>Battery capacity, controller and part energies, self-discharge, 6.5 kJ pump energy per dive, Table 7 lifetimes</td></tr>
+  <tr><td>Micro-ALTO pump measurement (in the energy report)</td><td>0.27 A at 14.9 V, about 4 W near the surface</td></tr>
   <tr><td><a href="https://github.com/atoutdoors/ALTO_mission">atoutdoors/ALTO_mission on GitHub</a></td><td>Main page, Python versions, test scripts, <code>failure_testing.pdf</code></td></tr>
   </tbody></table></div>
  <p>The usable energy (68% of nominal, range 50&ndash;95%), the Bluetooth fault drain and how well lifetimes can be predicted come from the ALAMO/ALTO float energy model (December 2026), which updates the November report.</p>
