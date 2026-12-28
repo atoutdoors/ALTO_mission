@@ -24,6 +24,7 @@ You don't need these to use the page.
 
 - [`ALTO_MISSION_SIM_README.md`](ALTO_MISSION_SIM_README.md): every rule the simulator checks, with its source.
 - [`failure_testing.pdf`](failure_testing.pdf): the report from testing the alarms: 105 missions that could lose a float (35 of them bad ideas a novice pilot might try), then 500 missions with random settings (every alarm caught, in the page and the Python tool).
+- [`buoyancy/`](buoyancy): a static buoyancy model for ALAMO and ALTO floats: surface reserve buoyancy, maximum depth and ballast what-ifs, as one interactive page with its method and sources, and a command-line script.
 - [`python/`](python): the command-line tools behind the page and the test. Python 3.10 or later, standard library only.
   - `alto_mission_sim.py`: the same simulator and checks from the command line: `python python\alto_mission_sim.py mission.txt`.
   - `alto_pressure_test.py`, `alto_random_test.py`: rerun the failure testing (the 105 fixed cases, and the random-value test) (see [`ALTO_MISSION_SIM_README.md`](ALTO_MISSION_SIM_README.md#failure-testing)).
