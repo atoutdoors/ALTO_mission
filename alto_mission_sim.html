@@ -422,6 +422,9 @@ const MEANING=Object.fromEntries([
 ]);
 const PHASED=new Set(["MNS","MNM","DTD","DCT","DFT","DSD","DST","PFM","PFD","PFT","PFV","PTH","PTO"]);
 const TABLED=new Set(["CPB","CPN","CPP"]);
+// ice commands that take the season first (0 summer, 1 winter): ILT 1 150 is stored as ILT1
+const SEASONAL=new Set(["ICD","ICR","ICA","ICB","ISS","ILT","IMT","IUE","ICO","ICG"]);
+const INDEXED=b=>PHASED.has(b)||TABLED.has(b)||SEASONAL.has(b);
 const DEFAULT_UNITS={PTO:"sec",PTD:"",PSI:"msec",DCT:"sec",PFT:"sec",SST:"sec",DRA:"dbar/sec",ASD:"dBar",DFT:"sec",DST:"sec",DSW:"sec",PST:"sec",PSW:"sec",SSP:"sec",SAO:"sec",SPT:"sec",DDS:"sec",DDF:"sec",DDC:"sec",MTT:"msec"};
 // settings the simulator reads -> the value it uses when the mission leaves one out (manual defaults)
 const SIM_USES={MPS:"0",MNM:"1",MNS:"same phase",MDS:"2000",MTC:"1",MTD:"10",MTT:"30000",MTS:"86400",DDB:"0",DDS:"3600",DDP:"100",DDF:"300",DDC:"0",
@@ -518,7 +521,7 @@ const FLOAT={
 /* ---------------------------------------------------------------- parsing */
 function splitKey(key){
   const base=key.replace(/\d+$/,""), idx=key.slice(base.length);
-  if(idx && (PHASED.has(base)||TABLED.has(base))) return {base,idx};
+  if(idx && INDEXED(base)) return {base,idx};
   return {base:key,idx:""};
 }
 function parseMission(text){
@@ -556,7 +559,7 @@ function parseMission(text){
       if(!parts.length||!/^[A-Za-z]{3}$/.test(parts[0])) return;
       const code=parts[0].toUpperCase(); if(code==="MIC"||code==="XFS") return;
       let args=parts.slice(1), key=code;
-      if(PHASED.has(code)||TABLED.has(code)){if(args.length!==2) return; key=code+args[0];args=args.slice(1);} // e.g. DST 750 without its phase: not a valid command, so not simulated
+      if(INDEXED(code)){if(args.length!==2) return; key=code+args[0];args=args.slice(1);} // e.g. DST 750 without its phase: not a valid command, so not simulated
       if((code==="PTD"||code==="MAT")&&args.length===2) args=[args.join(" ")];
       if(args.length!==1) return;
       const um=comment.match(/^\s*\[([^\]]+)\]\s*(.*)$/);
@@ -566,6 +569,8 @@ function parseMission(text){
   if(!params.size) throw new Error("no mission settings found in this file");
   return {params,lines,format,meta};
 }
+// alamo-cmd and the float take whole numbers for these (APS 14.9 is rejected, like MDS 2l00), so the float keeps its old value
+function intOnly(code){const d=CMDB[code]; if(!d||!d[1]||!d[2].length) return false; const ty=d[2][d[2].length-1][1]; return ty!=="F"&&ty!=="X"&&ty!=="B";}
 function num(v){
   if(v==null) return undefined;
   v=String(v).trim(); if(v==="") return undefined;
@@ -579,7 +584,7 @@ function num(v){
 function model(useEdits,sensor){
   const val=key=>{ if(useEdits&&key in S.edits) return S.edits[key]; const p=mission.params.get(key); return p?p.value:undefined; };
   const get=(code,ph,def)=>{
-    for(const k of (ph!=null?[code+ph]:[]).concat([code])){ const n=num(val(k)); if(n!==undefined) return n; }
+    for(const k of (ph!=null?[code+ph]:[]).concat([code])){ const r=val(k), n=num(r); if(n!==undefined&&!(mission.format==="command"&&intOnly(code)&&!/^\s*[-+]?[0-9]+\s*$/.test(String(r)))) return n; }
     return def;
   };
   const keys=new Set([...mission.params.keys(),...(useEdits?Object.keys(S.edits):[])]);
@@ -590,7 +595,10 @@ function model(useEdits,sensor){
     for(let i=1;i<10;i++){ const b=get("CPB"+i); if(b===undefined) continue; out.push({bound:b,bin:(get("CPN"+i)||0)/div,per:get("CPP"+i)||1000}); }
     return out.sort((a,b)=>b.bound-a.bound);
   };
-  return {get,phases,table,val,keys,sensor};
+  // every phase the file sets anything for, not only those with MNM: a remote update such as DTD 1 2500 still changes phase 1
+  const allPhases=[...new Set([...keys].filter(k=>/^[A-Z]{3}\d+$/.test(k)&&PHASED.has(k.slice(0,3))).map(k=>+k.slice(3)).filter(p=>p>=0&&p<=2))].sort((a,b)=>a-b);
+  const seasons=(code,def)=>[0,1].map(s=>get(code,s,def));
+  return {get,phases,allPhases,seasons,table,val,keys,sensor};
 }
 // CTD profile from `bottom` to the top of the profile, as records per zone.
 // CST: 2 = raw, 3 = raw and bins (firmware 10.x); 0 or 1 = bin-average (1 in 10.x; 0 in the v3.6 manual).
@@ -829,15 +837,16 @@ function staticWarnings(m,o){
     if(dtd/v>tDesc) w.push(`phase ${ph}: at ${+(v*100).toFixed(1)} cm/s the float needs ${fdur(dtd/v)} to sink to DTD${ph} ${dtd} dbar, but the descent state lasts ${fdur(tDesc)}: it reaches park only during the park state`);
   }
   if(get("ICM",null,0)){
-    const icd=get("ICD",null,50), icx=get("ICX",null), icr=get("ICR",null,120);
-    if(icx!==undefined&&icd<=icx) w.push(`ICD ${icd} dbar must be deeper than ICX ${icx} dbar (manual)`);
-    if(icd/v>icr*60) w.push(`ICR ${icr} min may be too short to sink to the ICD ${icd} dbar hold depth (${fdur(icd/v)} at the descent speed)`);
+    const icx=get("ICX",null), icds=m.seasons("ICD",50), icrs=m.seasons("ICR",120);
+    [0,1].forEach(sn=>{const icd=icds[sn], icr=icrs[sn], tag=` (${["summer","winter"][sn]})`;
+      if(icx!==undefined&&icd<=icx) w.push(`ICD ${icd} dbar${tag} must be deeper than ICX ${icx} dbar (manual)`);
+      if(icd/v>icr*60) w.push(`ICR ${icr} min${tag} may be too short to sink to the ICD ${icd} dbar hold depth (${fdur(icd/v)} at the descent speed)`);});
   }
   const mat=String(val("MAT")||"").trim().split(/\s+/).map(Number);
   if(mat.length===2&&mat[0]*mat[1]>300) w.push(`MAT ${mat.join(" ")} asks for ${fdur(mat[0]*mat[1])} of motion data, but the float stores only about 5 minutes; the rest is dropped`);
   const fac=Object.keys(S.edits).filter(k=>FACTORY.has(splitKey(k).base));
   if(fac.length) w.push(`You changed ${fac.join(", ")}: the ALAMO/ALTO piloting manual marks ${fac.length>1?"these":"this"} "Factory-set - do not use"`);
-  if(get("ICM",null,0)) w.push(`ICM is on: ice avoidance is active but not simulated. The ALAMO/ALTO guide warns it has many cross-parameter interactions and should not be used without first consulting MRV; with ice found the float can stay under for up to ILT ${get("ILT",null,180)} days`);
+  if(get("ICM",null,0)) w.push(`ICM is on: ice avoidance is active but not simulated. The ALAMO/ALTO guide warns it has many cross-parameter interactions and should not be used without first consulting MRV; with ice found the float can stay under for up to ILT ${iltText(m)} days`);
   const mtd=get("MTD",null,10);
   if(mtd>100&&mtd<mds) w.push(`MTD ${mtd} dbar: the float sinks this deep on its own before the mission starts (default 10 dbar)`);
   const asd=get("ASD",null,2);
@@ -884,7 +893,7 @@ function noviceWarnings(m){
       const seen=new Map();
       for(const t of cmds){
         const code=t[0].toUpperCase(); if(code==="MIC"||code==="XFS") continue;
-        const two=PHASED.has(code)||TABLED.has(code);
+        const two=INDEXED(code);
         if(t.length===(two?3:2)){const k=code+(two?t[1]:""); if(!seen.has(k)) seen.set(k,[]); seen.get(k).push(t[t.length-1]);}
       }
       for(const [k,vs] of seen) if(vs.length>1) w.push(`${k} is set ${vs.length} times (${vs.join(", ")}): the float uses the last one, ${vs[vs.length-1]}`);
@@ -953,8 +962,9 @@ function phaseStats(run){
 // Red-banner alarms: settings that make the float fail, per the manual and the ALAMO/ALTO piloting guides
 
 
+function iltText(m){const v=m.seasons("ILT",180); return v[0]===v[1]?`${v[0]}`:`${v[0]} (summer) / ${v[1]} (winter)`;}
 function alarms(m,o){
-  const {get,phases}=m, out=[], mds=get("MDS",null,2000), rated=o.rated;
+  const {get}=m, phases=m.allPhases, out=[], mds=get("MDS",null,2000), rated=o.rated;
   const ran=new Set(runNow?runNow.cycles.filter(c=>!c.diag).map(c=>c.phase):[]);
   const note=ph=>ran.has(ph)?"":" (this phase doesn't run in this simulation, but would fail if it did)";
   // 1. MDS not deeper than the park or profile depth
@@ -1020,11 +1030,58 @@ function alarms(m,o){
   }
   const ict=get("ICT",null);
   if(get("ICM",null,0)&&ict!==undefined&&ict>0) out.push({title:"The ice threshold is above 0 °C: the float would find ice in open water",items:[`ICT ${ict/100} °C (manual default -1.65 °C)`],keys:["ICT"],
-    why:`With the ice algorithm on, the float declares ice when the water near the surface is at or below ICT and stays under. Above 0 °C that is most of the ocean, so it may not surface until the urgency rule (ILT, ${get("ILT",null,180)} days without sending) lets it.`});
+    why:`With the ice algorithm on, the float declares ice when the water near the surface is at or below ICT and stays under. Above 0 °C that is most of the ocean, so it may not surface until the urgency rule (ILT, ${iltText(m)} days without sending) lets it.`});
   // 4. a surface threshold the pressure reading may never get under
   const asd=get("ASD",null,2);
   if(asd<1) out.push({title:"ASD is too shallow: the float may never decide it has surfaced",items:[`ASD ${asd} dbar is below 1 dbar (manual default 2)`],keys:["ASD"],
     why:"The manual: the granularity of the depth threshold can cause conditions where the sensor readings prevent the transition to the Surface state. The float would keep pumping until APM runs out and may not get a GPS fix or send data."});
+  return out.concat(moreAlarms(m,o,phases,mds,rated,note));
+}
+// Alarms added after the check against the manual (v3.6): settings that halt, disable or strand the float
+function moreAlarms(m,o,phases,mds,rated,note){
+  const {get,val}=m, out=[];
+  let text=""; try{text=mission&&mission.format==="command"?buildFile():"";}catch(e){}
+  const cmds=text.replace(/\r/g,"").split("\n").map(l=>l.split(";")[0].trim()).filter(Boolean).map(l=>l.toUpperCase().split(/\s+/));
+  // MIC 99 resets every setting to its default and stores that: after other settings it wipes them
+  const first=cmds.findIndex(t=>t[0]!=="MIC"&&t[0]!=="XFS");
+  const late=cmds.map((t,i)=>i).filter(i=>first>=0&&i>first&&cmds[i][0]==="MIC"&&cmds[i][1]==="99");
+  if(late.length) out.push({title:"MIC 99 comes after other settings: it resets them all to the defaults",keys:[],
+    items:late.map(i=>`MIC 99 is command ${i+1} of ${cmds.length}, after ${cmds.slice(0,i).filter(t=>t[0]!=="MIC"&&t[0]!=="XFS").length} other settings`),
+    why:"MIC 99 sets every parameter to its default and stores that in the float's memory (manual, MIC). Every setting above it is lost, so the float runs a mission you didn't write, with the default MDS, DTD and timeouts. Put MIC 99 first, before any setting."});
+  // console commands that halt the mission, sleep the float, turn off its pump or wipe its memory
+  const stop=[];
+  for(const t of cmds){
+    if(t[0]==="MIS"&&t.length>=2&&t[1]==="0") stop.push(`${t.join(" ")}: halts the mission (manual: the float runs missions until halted by MIS 0 0)`);
+    else if(t[0]==="PWR"&&t[1]==="2") stop.push("PWR 2: puts the float in a low power state it can only be woken from by a magnet swipe");
+    else if(t[0]==="PUD"&&t[1]==="1") stop.push("PUD 1: disables the oil pump, the only way the float can rise");
+    else if(t[0]==="EET") stop.push("EET: the EEPROM test corrupts the data stored in the EEPROM (manual)");
+  }
+  if(stop.length) out.push({title:"Commands that stop or disable the float",items:[...new Set(stop)],keys:[],
+    why:"These are bench commands. In a mission file loaded before deployment, or sent over Iridium, they leave the float halted, asleep, without its oil pump or with its stored settings corrupted, and a float at sea can't be reached by magnet or console to undo it. Take them out of the file."});
+  if(get("MTC",null,1)===0){const mts=get("MTS",null,86400);
+    out.push({title:"The start depth check is off (MTC 0): the float waits for MTS to start its mission",keys:["MTC"],
+      items:[`MTC 0: the mission starts only when MTS ${mts.toFixed(0)} s (${(mts/86400).toFixed(1)} days) runs out`],
+      why:"With MTC 0 the float doesn't check for the start depth MTD (manual, Figure 2 and MTC). After it is deployed it waits for the startup timeout MTS instead, and until the mission starts there is no MDS bailout or depth control. Set MTC 1 (the default)."});}
+  // start stage: the valve is open until DSD or DST, and MDS is only checked after the fall stage
+  const v=o.down/100, deep=[], dk=[];
+  for(const ph of phases){
+    const dsd=get("DSD",ph,20), dst=get("DST",ph,1200), reach=Math.min(dsd,v*dst);
+    if(reach>=mds||reach>rated){deep.push(`Phase ${ph}: DSD${ph} ${dsd} dbar, DST${ph} ${dst} s: at ${+(v*100).toFixed(2)} cm/s the float can sink to ${reach.toFixed(0)} dbar before MDS is checked (MDS ${mds}, rated ${rated} dbar)${note(ph)}`);dk.push("DSD"+ph,"DST"+ph);}
+  }
+  if(deep.length) out.push({title:"The start stage can take the float past MDS before MDS is checked",items:deep,keys:dk,
+    why:"In the start stage of the descent the oil valve is open until the float is deeper than DSD or DST runs out, and MDS is only checked after the fall stage (manual, Descend state and MDS). Too deep a DSD with too long a DST lets the float sink past MDS, and past its rated depth, unchecked. Keep DSD well above DTD (the base missions use 50 to 200 dbar)."});
+  // PTH: a mask with none of the 24 hour bits set never matches an hour
+  const pth=phases.map(ph=>({ph,m:Math.trunc(get("PTH",ph,0)||0)})).filter(x=>x.m>0&&x.m%16777216===0);
+  if(pth.length) out.push({title:"The park hour mask (PTH) matches no hour: the park may never end",keys:pth.map(x=>"PTH"+x.ph),
+    items:pth.map(x=>`PTH${x.ph} ${x.m}: no bit for hours 0 to 23 is set${note(x.ph)}`),
+    why:"A PTH other than 0 replaces PTO, and the float leaves the park at the next UTC hour whose bit is set (manual, PTH: 0 to 16777215). With only bits above 23 set no hour matches. Use 0 to park for PTO, or set the hour bits you mean."});
+  const ptd=parsePTD(val("PTD")), days=ptd?Math.floor((ptd-o.t0)/86400):0;
+  if(ptd&&days>365) out.push({title:"PTD keeps the float parked for more than a year",keys:["PTD"],items:[`PTD ${String(val("PTD")).trim()}: ${days} days after the start`],
+    why:"PTD overrides PTH and PTO: the float stays in the park state until that date and time (manual, PTD), sending nothing. A date more than a year away is almost always a typing mistake."});
+  const ism=get("ISM",null,1), ist=get("IST",null,20);
+  if(get("ICM",null,0)&&(Math.trunc(ism)&2)&&ist<=0) out.push({title:"The ice surface check can never pass: every surfacing looks like ice",keys:["IST","ISM"],
+    items:[`ICM on, ISM ${val("ISM")} (salinity check), IST ${ist} (${ist/100} PSU)`],
+    why:"With the salinity check in ISM, the float decides it is at the surface only if the salinity it measures is below IST (manual, Determining Surface Conditions). No reading is below 0, so it decides it has found ice every time and stays under. The default IST is 20 (0.2 PSU)."});
   return out;
 }
 function renderAlarm(m){
@@ -1232,7 +1289,7 @@ function describe(key){
   const {base,idx}=splitKey(key), e=MEANING[key]||MEANING[base];
   const p=mission.params.get(key);
   let mean=e?e.m:(p&&p.comment)||"(not described here)";
-  if(idx) mean+=TABLED.has(base)?` (period ${idx})`:` (phase ${idx})`;
+  if(idx) mean+=TABLED.has(base)?` (period ${idx})`:SEASONAL.has(base)?` (${["summer","winter"][+idx]||"season "+idx})`:` (phase ${idx})`;
   if(e&&(e.d||e.r)) mean+=` [manual:${e.d?` default ${e.d}`:""}${e.d&&e.r?";":""}${e.r?` range ${e.r[0]} to ${e.r[1]}`:""}]`;
   return {section:e?e.s:"Other",mean,fileNote:p&&p.comment&&e&&p.comment.toLowerCase()!==e.m.toLowerCase()?p.comment:""};
 }
@@ -1320,7 +1377,7 @@ function buildFile(){
       lines[p.line]=body.replace(re,(m,a,old,sp)=>{const nv=c.v;const pad=Math.max(1,old.length+sp.length-nv.length);return a+nv+(rest?" ".repeat(pad):"");})+rest;
     }
     const added=ch.filter(c=>!mission.params.has(c.k));
-    if(added.length) lines.push(";---------------------------------------------------------------------------------------------------","; Added in the float mission simulator",...added.map(c=>{const {base,idx}=splitKey(c.k), cmd=idx&&(PHASED.has(base)||TABLED.has(base))?`${base} ${idx} ${c.v}`:`${c.k} ${c.v}`; return `${cmd.padEnd(16)}; ${describe(c.k).mean}`;}));
+    if(added.length) lines.push(";---------------------------------------------------------------------------------------------------","; Added in the float mission simulator",...added.map(c=>{const {base,idx}=splitKey(c.k), cmd=idx&&INDEXED(base)?`${base} ${idx} ${c.v}`:`${c.k} ${c.v}`; return `${cmd.padEnd(16)}; ${describe(c.k).mean}`;}));
     while(lines.length&&lines[lines.length-1]==="") lines.pop();
   } else {
     lines=["MIC 99          ;               reset all commands to default"];

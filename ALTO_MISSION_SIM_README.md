@@ -114,6 +114,42 @@ Fires on any of:
 - **What happens:** during the ascent the float pumps for APS, then in APN-on / APF-off cycles whenever it rises slower than ARR, until it reaches ASD or the pump has run for APM in total. With APM 0 the pump can't run. With APM shorter than APS it stops before the first pump is done. With APN 0 there are no top-ups after the first pump, so the float can stall on the way up.
 - **Source:** manual v3.6, Determining Surface Conditions and the APM command ("should not be modified in normal operation").
 
+Alarms 13 to 18 came from a check of the checker against the manual v3.6 (2026-12-30).
+
+### 13. MIC 99 comes after other settings
+- **Trigger:** a `MIC 99` line after any other command in the file.
+- **What happens:** MIC 99 sets every parameter to its default and stores that. Every setting above it is lost, so the float runs a mission you didn't write.
+- **Source:** manual, MIC.
+
+### 14. Commands that stop or disable the float
+- **Trigger:** `MIS 0` (halt), `PWR 2` (low power state), `PUD 1` (oil pump off) or `EET` (EEPROM test) anywhere in the file.
+- **What happens:** the float stops running missions, sleeps until a magnet swipe, can't rise, or has its stored data corrupted. None of these can be undone at sea.
+- **Source:** manual, MIS, PWR, PUD and EET. Other console commands still get only the grey "fine on the bench" note.
+
+### 15. The start depth check is off
+- **Trigger:** `MTC 0`.
+- **What happens:** the float doesn't check for the start depth MTD. After deployment it waits for the startup timeout MTS (often 180 days) with no MDS bailout.
+- **Source:** manual, Figure 2 and MTC.
+
+### 16. The start stage can take the float past MDS
+- **Trigger:** in any phase, `min(DSD, descent speed × DST)` is at or below MDS, or deeper than the rated depth.
+- **What happens:** in the start stage the oil valve is open until the float is deeper than DSD or DST runs out, and MDS is only checked after the fall stage. So the float can sink past MDS, and past its rated depth, unchecked.
+- **Source:** manual, Descend state and MDS ("the maximum depth is checked after the fall stage").
+
+### 17. The park can't end
+- **Trigger:** a `PTH` that isn't 0 but has none of the hour bits 0 to 23 set (for example `PTH 2 16777216`); or a `PTD` more than a year after the start.
+- **What happens:** a PTH other than 0 replaces PTO, and no hour ever matches. PTD overrides PTH and PTO, so the float stays parked until that date. A year is a **judgment** threshold.
+- **Source:** manual, PTH and PTD.
+
+### 18. The ice surface check can never pass
+- **Trigger:** `ICM` on, the salinity bit set in `ISM` (0x02), and `IST ≤ 0`.
+- **What happens:** the float decides it is at the surface only if the salinity it measures is below IST. Nothing is below 0, so every surfacing looks like ice and the float stays under.
+- **Source:** manual, Determining Surface Conditions, ISM and IST.
+
+**Every phase in the file.** The depth alarms (1, 2, 9, 16, 17) check every phase the file sets anything for, not only phases with an `MNM` line. So a remote update such as `DTD 1 2500` on its own is checked. A file with no `MNM` lines isn't simulated, but its alarms still run. For a partial file, settings it leaves out are taken at the manual's defaults, which may not be what the float has.
+
+**Season-first ice commands.** `ICD`, `ICR`, `ICA`, `ICB`, `ISS`, `ILT`, `IMT`, `IUE`, `ICO` and `ICG` take the season first (0 summer, 1 winter): `ILT 1 150`. The ice checks look at each season.
+
 ## Warnings
 
 ### Depths and MDS
@@ -242,7 +278,7 @@ With no argument it looks for `alamo-cmd` beside this repository's folder.
 
 ## Failure testing
 
-`failure_testing.pdf` is the record of a test of the error catcher against 105 risky ALTO missions. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, combinations, and 35 bad ideas a novice pilot might try, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page and the Python tool each caught all 105. A random-value test (below) then ran 500 random missions through both; the report for both tests is in `failure_testing.pdf`.
+`failure_testing.pdf` is the record of a test of the error catcher against 105 risky ALTO missions. Fifteen more cases (K1 to K15) were added on 2026-12-30 for alarms 13 to 18 and the parser fixes, including a control mission that must raise none of them; the page and the Python tool each catch all 120, but the PDF still shows the first 105. Each was a base ALTO Argo mission with a few lines changed, covering depth, ascent, surface and communications, park, mission flow, command format, combinations, and 35 bad ideas a novice pilot might try, plus two control missions that must raise no alarm. Each case says which level it must raise (alarm, warning or note) and the text that must appear; an alarm that only came out as a warning counted as missed. The page and the Python tool each caught all 105. A random-value test (below) then ran 500 random missions through both; the report for both tests is in `failure_testing.pdf`.
 
 **Running it again:**
 
@@ -297,4 +333,5 @@ The check of the saved file reruns the Python checks on the mission file the pag
 - **Battery use and float lifetime:** a mission that drains the battery early isn't flagged.
 - **Buoyancy, currents and real ascent behaviour:** the simulator is a kinematic model. The float sinks at the descent speed you set and rises at ARR.
 - **Ice avoidance, beacon mode, failed GPS or Iridium:** these are not simulated. Some are flagged, as above.
+- **Open questions from the check against the manual (2026-12-30), not alarmed until confirmed with MRV:** whether the fall to PFD stops at MDS (alarm 1 assumes it does), especially when PFV overrides PFD; ICT scaling (the manual says ÷1000 on p.40 and ÷100 on p.67; the checker uses ÷100); whether settings persist after a reset at sea without `MIC 1`; how much `SAM 0` affects GPS and Iridium on an ALTO; `ARR` 21 to 100 (manual range 1 to 20, alamo-cmd takes up to 100); `APM` above 2400 s (the manual says it could run the oil pump dry); a long `MTT` or `DSI`, which lets the float sink further between depth checks.
 - **Firmware differences:** where firmware 10.x differs from the manual (CST 1/2/3, DDB, SST), the page follows the firmware's mission file.

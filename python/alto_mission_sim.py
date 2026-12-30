@@ -77,6 +77,9 @@ MAX_EVENTS = 200_000
 
 
 PHASED = {"MNS", "MNM", "DTD", "DCT", "DFT", "DSD", "DST", "PFM", "PFD", "PFT", "PFV", "PTH", "PTO"}
+# ice commands that take the season first (0 summer, 1 winter): ILT 1 150 is stored as ILT1
+SEASONAL = {"ICD", "ICR", "ICA", "ICB", "ISS", "ILT", "IMT", "IUE", "ICO", "ICG"}
+INDEXED = PHASED | SEASONAL
 CTD_TABLE = {"CPB": ("ctd_prof_per_bound", 1, " dbar"), "CPN": ("ctd_prof_per_binsz", 10, " dbar"),
              "CPP": ("ctd_prof_per_samp", 1, " ms")}
 
@@ -100,7 +103,7 @@ def parse_command_file(text: str, sensor: str = "rbr") -> dict:
         code, args = parts[0].upper(), parts[1:]
         if code in ("PTD", "MAT") and len(args) == 2:
             args = [" ".join(args)]
-        if (code in PHASED or code in CTD_TABLE) and len(args) != 2:
+        if (code in INDEXED or code in CTD_TABLE) and len(args) != 2:
             doc["other"][line] = ""  # e.g. DST 750 without its phase: not a valid command, so not simulated
             continue
         if code in CTD_TABLE and len(args) == 2:
@@ -116,7 +119,7 @@ def parse_command_file(text: str, sensor: str = "rbr") -> dict:
                 div = 1
             doc["other"][f"{name}({code}) ({args[0]})"] = f"{float(args[1]) / div:g}{CTD_TABLE[code][2]}"
             continue
-        if code in PHASED and len(args) == 2:
+        if code in INDEXED and len(args) == 2:
             code, args = f"{code}{args[0]}", args[1:]
         if len(args) != 1:
             doc["other"][line] = ""
@@ -125,9 +128,14 @@ def parse_command_file(text: str, sensor: str = "rbr") -> dict:
         try:
             val = int(v, 0) if v.lower().startswith("0x") else (float(v) if "." in v else int(v))
             entry = {"name": desc or code, "value": val}
+            from mission_bounds import TABLE
+            t = TABLE.get(code[:-1] if code[-1:].isdigit() and code[:-1] in INDEXED else code)
+            if t and t[1] and t[2] and t[2][-1][1] not in ("F", "X", "B") and not re.fullmatch(r"[-+]?[0-9]+", v):
+                doc["other"][line] = ""  # e.g. APS 14.9: alamo-cmd and the float take whole numbers only, so it is rejected
+                continue
         except ValueError:
             from mission_bounds import TABLE
-            t = TABLE.get(code[:-1] if code[-1:].isdigit() and code[:-1] in PHASED else code)
+            t = TABLE.get(code[:-1] if code[-1:].isdigit() and code[:-1] in INDEXED else code)
             if t and t[1] and t[2] and t[2][-1][1] != "X":
                 doc["other"][line] = ""  # e.g. MDS 2l00: the float rejects it, so it is not simulated
                 continue
@@ -180,6 +188,15 @@ class Params:
 
     def phases(self) -> list[int]:
         return sorted(int(k[3:]) for k in self.raw if k.startswith("MNM") and k[3:].isdigit() and int(k[3:]) <= 2)
+
+    def all_phases(self) -> list[int]:
+        """Every phase the file sets anything for, not only those with MNM: a remote update such as DTD 1 2500
+        on its own still changes phase 1 on the float, so the alarms check it."""
+        return sorted({int(k[3:]) for k in self.raw if k[:3] in PHASED and k[3:].isdigit() and int(k[3:]) <= 2})
+
+    def seasons(self, code: str, default=None) -> list:
+        """The value of a season-first ice command for each season (0 summer, 1 winter)."""
+        return [self.get(code, s, default) for s in (0, 1)]
 
     def ctd_table(self) -> list[tuple[float, float, int]]:
         """[(bound dbar, bin size dbar, sample period ms)] deepest first, from 'other'."""
@@ -311,8 +328,9 @@ class Simulator:
     def run(self) -> None:
         p, a = self.p, self.a
         phases = p.phases()
-        if not phases:
-            raise SystemExit("mission has no MNM<n> phase counts")
+        if not phases:  # a partial file (a remote update): nothing to simulate, but the alarms still run
+            self.warnings.append("the mission has no MNM settings, so there are no dive cycles")
+            return
         self.log("power-up", "built-in test, then waiting for the start trigger")
         mts, mtd = float(p.get("MTS", default=86400)), float(p.get("MTD", default=10))
         mtt = max(float(p.get("MTT", default=30000)) / 1000, 1)
@@ -556,9 +574,18 @@ FLOAT = {
 }
 
 
+SEASON = ("summer", "winter")
+
+
+def ilt_text(p: Params) -> str:
+    """ILT for each season: '180' or '180 (summer) / 1000 (winter)'."""
+    v = [float(x) for x in p.seasons("ILT", 180)]
+    return f"{v[0]:g}" if v[0] == v[1] else f"{v[0]:g} (summer) / {v[1]:g} (winter)"
+
+
 def alarms(p: Params, a, ran: set | None = None) -> list[dict]:
     """Settings that make the float fail (red alarms, same as the page): [{title, items, why}]."""
-    out, phases = [], p.phases()
+    out, phases = [], p.all_phases()
     mds, rated, fl = float(p.get("MDS", default=2000)), FLOAT["rated"], FLOAT["type"]
     note = (lambda ph: "" if ran is None or ph in ran else " (this phase doesn't run in this simulation, but would fail if it did)")
     bad = [(ph, "DTD", float(p.get("DTD", ph, 300))) for ph in phases if mds <= float(p.get("DTD", ph, 300))]
@@ -679,13 +706,106 @@ def alarms(p: Params, a, ran: set | None = None) -> list[dict]:
                     "items": [f"ICT {float(p.get('ICT')) / 100:g} °C (manual default -1.65 °C)"],
                     "why": "With the ice algorithm on, the float declares ice when the water near the surface is at or "
                            f"below ICT and stays under. Above 0 °C that is most of the ocean, so it may not surface "
-                           f"until the urgency rule (ILT, {float(p.get('ILT', default=180)):g} days without sending) lets it."})
+                           f"until the urgency rule (ILT, {ilt_text(p)} days without sending) lets it."})
     if asd < 1:
         out.append({"title": "ASD is too shallow: the float may never decide it has surfaced",
                     "items": [f"ASD {asd:g} dbar is below 1 dbar (manual default 2)"],
                     "why": "The manual: the granularity of the depth threshold can cause conditions where the sensor "
                            "readings prevent the transition to the Surface state. The float would keep pumping until APM "
                            "runs out and may not get a GPS fix or send data."})
+    out += more_alarms(p, a, phases, mds, rated, note)
+    return out
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def more_alarms(p: Params, a, phases: list[int], mds: float, rated: float, note) -> list[dict]:
+    """Alarms added after the check against the manual (v3.6): settings that halt, disable or strand the float."""
+    out = []
+    cmds = [[x.upper() for x in t] for t in p.commands if t]
+    # MIC 99 resets every setting to its default and stores that: after other settings it wipes them
+    first = next((i for i, t in enumerate(cmds) if t[0] not in ("MIC", "XFS")), None)
+    late = [i for i, t in enumerate(cmds) if t[:2] == ["MIC", "99"] and first is not None and i > first]
+    if late:
+        out.append({"title": "MIC 99 comes after other settings: it resets them all to the defaults",
+                    "items": [f"MIC 99 is command {i + 1} of {len(cmds)}, after "
+                              f"{sum(1 for t in cmds[:i] if t[0] not in ('MIC', 'XFS'))} other settings" for i in late],
+                    "why": "MIC 99 sets every parameter to its default and stores that in the float's memory (manual, MIC). "
+                           "Every setting above it is lost, so the float runs a mission you didn't write, with the default "
+                           "MDS, DTD and timeouts. Put MIC 99 first, before any setting."})
+    # console commands that halt the mission, sleep the float, turn off its pump or wipe its memory
+    stop = []
+    for t in cmds:
+        if t[0] == "MIS" and len(t) >= 2 and t[1] == "0":
+            stop.append(f"{' '.join(t)}: halts the mission (manual: the float runs missions until halted by MIS 0 0)")
+        elif t[0] == "PWR" and t[1:2] == ["2"]:
+            stop.append("PWR 2: puts the float in a low power state it can only be woken from by a magnet swipe")
+        elif t[0] == "PUD" and t[1:2] == ["1"]:
+            stop.append("PUD 1: disables the oil pump, the only way the float can rise")
+        elif t[0] == "EET":
+            stop.append("EET: the EEPROM test corrupts the data stored in the EEPROM (manual)")
+    if stop:
+        out.append({"title": "Commands that stop or disable the float",
+                    "items": list(dict.fromkeys(stop)),
+                    "why": "These are bench commands. In a mission file loaded before deployment, or sent over Iridium, they "
+                           "leave the float halted, asleep, without its oil pump or with its stored settings corrupted, "
+                           "and a float at sea can't be reached by magnet or console to undo it. Take them out of the file."})
+    if _num(p.get("MTC", default=1)) == 0:
+        mts = float(p.get("MTS", default=86400))
+        out.append({"title": "The start depth check is off (MTC 0): the float waits for MTS to start its mission",
+                    "items": [f"MTC 0: the mission starts only when MTS {mts:.0f} s ({mts / 86400:.1f} days) runs out"],
+                    "why": "With MTC 0 the float doesn't check for the start depth MTD (manual, Figure 2 and MTC). After it is "
+                           "deployed it waits for the startup timeout MTS instead, and until the mission starts there is no "
+                           "MDS bailout or depth control. Set MTC 1 (the default)."})
+    # start stage: the valve is open until DSD or DST, and MDS is only checked after the fall stage
+    v = (a.descent_cms if a is not None else 10.0) / 100
+    deep = []
+    for ph in phases:
+        dsd, dst = float(p.get("DSD", ph, 20)), float(p.get("DST", ph, 1200))
+        reach = min(dsd, v * dst)
+        if reach >= mds or reach > rated:
+            deep.append(f"Phase {ph}: DSD{ph} {dsd:g} dbar, DST{ph} {dst:g} s: at {v * 100:g} cm/s the float can sink to "
+                        f"{reach:.0f} dbar before MDS is checked (MDS {mds:g}, rated {rated:g} dbar){note(ph)}")
+    if deep:
+        out.append({"title": "The start stage can take the float past MDS before MDS is checked",
+                    "items": deep,
+                    "why": "In the start stage of the descent the oil valve is open until the float is deeper than DSD or DST "
+                           "runs out, and MDS is only checked after the fall stage (manual, Descend state and MDS). Too deep a "
+                           "DSD with too long a DST lets the float sink past MDS, and past its rated depth, unchecked. Keep "
+                           "DSD well above DTD (the base missions use 50 to 200 dbar)."})
+    # PTH: a mask with none of the 24 hour bits set never matches an hour
+    pth = [(ph, int(p.get("PTH", ph, 0) or 0)) for ph in phases]
+    pth = [(ph, m) for ph, m in pth if m > 0 and m % 16777216 == 0]
+    if pth:
+        out.append({"title": "The park hour mask (PTH) matches no hour: the park may never end",
+                    "items": [f"PTH{ph} {m}: no bit for hours 0 to 23 is set{note(ph)}" for ph, m in pth],
+                    "why": "A PTH other than 0 replaces PTO, and the float leaves the park at the next UTC hour whose bit is "
+                           "set (manual, PTH: 0 to 16777215). With only bits above 23 set no hour matches. Use 0 to park for "
+                           "PTO, or set the hour bits you mean."})
+    ptd = parse_ptd(p.get("PTD", default=0))
+    t0 = a.start_time if a is not None else None
+    if ptd and t0 and (ptd - t0).days > 365:
+        out.append({"title": "PTD keeps the float parked for more than a year",
+                    "items": [f"PTD {p.get('PTD')}: {(ptd - t0).days} days after the start"],
+                    "why": "PTD overrides PTH and PTO: the float stays in the park state until that date and time (manual, "
+                           "PTD), sending nothing. A date more than a year away is almost always a typing mistake."})
+    ism = p.get("ISM", default=1)
+    try:
+        ism = int(ism, 0) if isinstance(ism, str) else int(ism)
+    except (TypeError, ValueError):
+        ism = 1
+    ist = float(p.get("IST", default=20))
+    if p.get("ICM", default=0) and ism & 2 and ist <= 0:
+        out.append({"title": "The ice surface check can never pass: every surfacing looks like ice",
+                    "items": [f"ICM on, ISM {p.get('ISM')} (salinity check), IST {ist:g} ({ist / 100:g} PSU)"],
+                    "why": "With the salinity check in ISM, the float decides it is at the surface only if the salinity it "
+                           "measures is below IST (manual, Determining Surface Conditions). No reading is below 0, so it "
+                           "decides it has found ice every time and stays under. The default IST is 20 (0.2 PSU)."})
     return out
 
 
@@ -819,11 +939,13 @@ def static_checks(p: Params, a=None) -> list[str]:
             w.append(f"phase {q}: at {v * 100:g} cm/s the float needs {fmt_dur(dtd / v)} to sink to DTD{q} {dtd:g} dbar, "
                      f"but the descent state lasts {fmt_dur(t_desc)}: it reaches park only during the park state")
     if p.get("ICM", default=0):
-        icd, icx, icr = float(p.get("ICD", default=50)), p.get("ICX"), float(p.get("ICR", default=120))
-        if icx is not None and icd <= float(icx):
-            w.append(f"ICD {icd:g} dbar must be deeper than ICX {icx} dbar (manual)")
-        if icd / v > icr * 60:
-            w.append(f"ICR {icr:g} min may be too short to sink to the ICD {icd:g} dbar hold depth ({fmt_dur(icd / v)} at the descent speed)")
+        icx = p.get("ICX")
+        for sn, (icd, icr) in enumerate(zip(p.seasons("ICD", 50), p.seasons("ICR", 120))):
+            icd, icr, tag = float(icd), float(icr), f" ({SEASON[sn]})"
+            if icx is not None and icd <= float(icx):
+                w.append(f"ICD {icd:g} dbar{tag} must be deeper than ICX {icx} dbar (manual)")
+            if icd / v > icr * 60:
+                w.append(f"ICR {icr:g} min{tag} may be too short to sink to the ICD {icd:g} dbar hold depth ({fmt_dur(icd / v)} at the descent speed)")
     mat = str(p.get("MAT", default="") or "").split()
     if len(mat) == 2 and all(x.isdigit() for x in mat) and int(mat[0]) * int(mat[1]) > 300:
         w.append(f"MAT {' '.join(mat)} asks for {fmt_dur(int(mat[0]) * int(mat[1]))} of motion data, but the float "
@@ -831,7 +953,7 @@ def static_checks(p: Params, a=None) -> list[str]:
     if p.get("ICM", default=0):
         w.append("ICM is on: ice avoidance is active but not simulated. The ALAMO/ALTO guide warns it has many "
                  f"cross-parameter interactions and should not be used without first consulting MRV; with ice found "
-                 f"the float can stay under for up to ILT {float(p.get('ILT', default=180)):g} days")
+                 f"the float can stay under for up to ILT {ilt_text(p)} days")
     mtd = float(p.get("MTD", default=10))
     if 100 < mtd < mds:
         w.append(f"MTD {mtd:g} dbar: the float sinks this deep on its own before the mission starts (default 10 dbar)")
@@ -914,7 +1036,7 @@ def novice_checks(p: Params) -> list[str]:
             code = t[0].upper()
             if code in ("MIC", "XFS"):
                 continue
-            two = code in PHASED or code in CTD_TABLE
+            two = code in INDEXED or code in CTD_TABLE
             if len(t) == (3 if two else 2):
                 seen.setdefault(code + (t[1] if two else ""), []).append(t[-1])
         for k, vs in seen.items():

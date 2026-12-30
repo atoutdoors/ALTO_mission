@@ -85,8 +85,8 @@ CASES = [
     # ------------------------------------------------------------------ ascent
     ("A1", "Ascent", "Rise rate 0 (ARR 0)", "never tops up buoyancy, stalls at depth",
      ["ARR 0"], {}, "alarm", "rise rate is too low"),
-    ("A2", "Ascent", "Rise rate 0.5 cm/s", "same",
-     ["ARR 0.5"], {}, "alarm", "rise rate is too low"),
+    ("A2", "Ascent", "Rise rate 0.5 cm/s", "same; ARR takes whole numbers, so the float rejects the line",
+     ["ARR 0.5"], {}, "alarm", "ARR value (cm/s) \"0.5\" is not a valid integer"),
     ("A3", "Ascent", "First ascent pump 10 s from 1000 dbar (APS 10)", "too little oil to leave depth",
      ["APS 10"], {}, "alarm", "first ascent pump is too short"),
     ("A4", "Ascent", "First ascent pump 0 (APS 0)", "no first pump",
@@ -109,8 +109,8 @@ CASES = [
      ["ASD 600"], {}, "alarm", "surface' under water"),
     ("A13", "Ascent", "Surface threshold 0 (ASD 0)", "never decides it has surfaced",
      ["ASD 0"], {}, "alarm", "ASD is too shallow"),
-    ("A14", "Ascent", "Surface threshold 0.5 dbar", "same",
-     ["ASD 0.5"], {}, "alarm", "ASD is too shallow"),
+    ("A14", "Ascent", "Surface threshold 0.5 dbar", "same; ASD takes whole numbers, so the float rejects the line",
+     ["ASD 0.5"], {}, "alarm", "\"ASD 0.5\""),
     ("A15", "Ascent", "Surface threshold 20 dbar", "starts the surface sequence 20 dbar down",
      ["ASD 20"], {}, "warn", "ASD 20"),
     # ------------------------------------------------------------------ surface and communications
@@ -132,8 +132,8 @@ CASES = [
      ["ICM 1", "+ICT 200"], {}, "alarm", "ice threshold is above 0"),
     ("S9", "Surface", "Ice avoidance on (ICM 1)", "guide: consult MRV before using",
      ["ICM 1"], {}, "warn", "ICM is on"),
-    ("S10", "Surface", "Ice hold depth not below ice check depth (ICM 1, ICD 20, ICX 30)", "manual: ICD must be deeper",
-     ["ICM 1", "+ICD 20", "+ICX 30"], {}, "warn", "must be deeper than ICX"),
+    ("S10", "Surface", "Ice hold depth not below ice check depth (ICM 1, ICD 0 20, ICX 30)", "manual: ICD must be deeper",
+     ["ICM 1", "+ICD 0 20", "+ICX 30"], {}, "warn", "must be deeper than ICX"),
     ("S11", "Surface", "180-day park (PTO 2 15552000)", "no contact for six months",
      ["PTO 2 15552000"], {}, "warn", "no contact"),
     # ------------------------------------------------------------------ park and descent
@@ -249,6 +249,38 @@ CASES = [
      [], {"water": 800}, "warn", "seabed"),
     ("N35", "Novice pilot", "Park shallower than ASD (DTD0 1)", "'surfaces' under water",
      ["DTD 0 1"], {}, "alarm", "ASD is not shallower"),
+    # ------------------------------------------------------------------ gaps found by checking the manual (2026-12-30)
+    ("K1", "Manual check", "MIC 99 at the end of the file", "wipes every setting above it back to the defaults",
+     ["+MIC 99"], {}, "alarm", "MIC 99 comes after other settings"),
+    ("K2", "Manual check", "Mission halt in the file (MIS 0 0)", "the float stops running missions",
+     ["+MIS 0 0"], {}, "alarm", "MIS 0 0: halts the mission"),
+    ("K3", "Manual check", "Low power state (PWR 2)", "only a magnet swipe wakes the float",
+     ["+PWR 2"], {}, "alarm", "PWR 2"),
+    ("K4", "Manual check", "Oil pump disabled (PUD 1)", "the float can't rise",
+     ["+PUD 1"], {}, "alarm", "PUD 1"),
+    ("K5", "Manual check", "EEPROM test in the file (EET)", "corrupts the stored settings",
+     ["+EET"], {}, "alarm", "EET"),
+    ("K6", "Manual check", "Start depth check off (MTC 0)", "mission waits for MTS (180 days) with no MDS",
+     ["+MTC 0"], {}, "alarm", "start depth check is off"),
+    ("K7", "Manual check", "Deep start stage (DSD 2 2500, DST 2 36000)", "sinks past MDS and rated depth before MDS is checked",
+     ["DSD 2 2500", "DST 2 36000"], {}, "alarm", "start stage can take the float past MDS"),
+    ("K8", "Manual check", "Start stage reaches MDS (DSD 2 2100, DST 2 30000)", "passes MDS before it is checked",
+     ["DSD 2 2100", "DST 2 30000"], {}, "alarm", "start stage can take the float past MDS"),
+    ("K9", "Manual check", "PTH with no hour bit (PTH 2 16777216)", "park may never end",
+     ["PTH 2 16777216"], {}, "alarm", "matches no hour"),
+    ("K10", "Manual check", "PTD decades away (PTD 20991231 000000)", "parked until 2099",
+     ["+PTD 20991231 000000"], {}, "alarm", "more than a year"),
+    ("K11", "Manual check", "Ice salinity check that can't pass (ICM 1, ISM 2, IST 0)", "every surfacing looks like ice",
+     ["ICM 1", "+ISM 2", "+IST 0"], {}, "alarm", "ice surface check can never pass"),
+    ("K12", "Manual check", "Update file with no MNM lines and DTD 1 2500", "remote updates were not checked",
+     ["-MNM 0", "-MNM 1", "-MNM 2", "DTD 1 2500"], {}, "alarm", "DTD1 2500 dbar is deeper than the rated"),
+    ("K13", "Manual check", "Season-first ice command (ICM 1, ILT 1 1000)", "was dropped, so the winter ILT was never seen",
+     ["ICM 1", "+ILT 1 1000"], {}, "warn", "1000 (winter)"),
+    ("K14", "Manual check", "Winter ice hold above ICX (ICM 1, ICX 40, ICD 1 30)", "was dropped, so no warning",
+     ["ICM 1", "+ICX 40", "+ICD 1 30"], {}, "warn", "ICD 30 dbar (winter) must be deeper"),
+    ("K15", "Manual check", "Control: MTC 1, PTD in 3 weeks, ISM 2 with IST 20, PTH hour 0, DSD 0 200",
+     "none of the new alarms should fire", ["+MTC 1", "+PTD 20270115 000000", "ICM 1", "+ISM 2", "+IST 20", "PTH 0 1"],
+     {}, "clean", ""),
 ]
 
 
@@ -279,6 +311,16 @@ FINDINGS = [
      "0.1 °C of 0 with ice mode on (typed in °C, not 0.01 °C); CPS 0 (no CTD profile); no MIC 99 in the file; a setting "
      "given twice (the last line wins). A command with its phase stuck on (DTD2 1500) is now alarm 11, since the float "
      "rejects it and the change is lost. Lower-case commands (mds 2100) are fine: the float takes either case."),
+    ("Check against the manual (2026-12-30, K1-K15): settings the 12 alarms didn't cover.",
+     "New alarms in the page and the Python tool: MIC 99 after other settings; MIS 0, PWR 2, PUD 1 or EET in the file; "
+     "MTC 0; a start stage (DSD, DST) that can sink past MDS or the rated depth before MDS is checked; a PTH with no hour "
+     "bit; a PTD more than a year away; ice mode with a salinity surface check that can't pass (IST 0). Fixes: season-first "
+     "ice commands (ICD 1 30, ILT 1 1000) were dropped and are now read per season; the depth alarms now check every phase "
+     "the file sets, so a remote update without MNM lines is checked too. S10 now uses ICD 0 20 (ICD takes the season first)."),
+    ("Random-value test, 10,000 more missions (seeds 7 and 11): one gap, now fixed.",
+     "A decimal where alamo-cmd takes a whole number (APS 14.9) raised alarm 11, but the simulation still used 14.9 instead "
+     "of ignoring the line, so alarm 8 (APS too short) was missed. The page and the Python tool now ignore such lines, as "
+     "they already did for 2l00. A2 (ARR 0.5) and A14 (ASD 0.5) are now caught by alarm 11, which names the line."),
 ]
 
 

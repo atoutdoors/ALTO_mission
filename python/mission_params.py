@@ -215,6 +215,8 @@ def describe(code: str, fallback: str = "") -> tuple[str, str]:
     stem, idx = base_code(code)
     section, meaning, default, rng = MEANING.get(stem, ("Other", fallback.replace("_", " ") or "(not documented here)", "", None))
     if idx:
-        meaning += f" (period {idx})" if stem in ("CPB", "CPN", "CPP") else f" (phase {idx})"
+        meaning += (f" (period {idx})" if stem in ("CPB", "CPN", "CPP")
+                    else f" ({('summer', 'winter')[int(idx)] if idx in ('0', '1') else 'season ' + idx})"
+                    if stem in ("ICD", "ICR", "ICA", "ICB", "ISS", "ILT", "IMT", "IUE", "ICO", "ICG") else f" (phase {idx})")
     extra = "; ".join(x for x in (f"default {default}" if default else "", f"range {rng[0]} to {rng[1]}" if rng else "") if x)
     return section, meaning + (f" [manual: {extra}]" if extra else "")
