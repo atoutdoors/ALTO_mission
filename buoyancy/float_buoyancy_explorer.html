@@ -158,11 +158,29 @@ th.m,td.m{color:var(--mod)}
 #warn{color:var(--bad);font-size:13px;min-height:1em}
 </style>
 
+<style>
+.side{gap:0;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:4px 16px 8px;counter-reset:step;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.side>.card,.side>.card.mod,.side>.card:not(.mod){background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:16px 0 10px}
+.side>.card:first-child{border-top:0}
+.side>.card>h2{display:flex;align-items:center;gap:10px;border-bottom:0;padding-bottom:0;margin-bottom:12px;font-size:12px}
+.side>.card>h2::before{counter-increment:step;content:counter(step);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;letter-spacing:0}
+.side>.card.mod>h2::before{background:var(--mod)}
+.fold{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+.fold>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent);padding:2px 0 8px;list-style:none}
+.fold>summary::before{content:"\25B8  "}
+.fold[open]>summary::before{content:"\25BE  "}
+.fold>summary::-webkit-details-marker{display:none}
+.sub{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+@media (max-width:980px){.side{position:static;max-height:none;overflow:visible}}
+</style>
 <div class="wrap">
   <aside class="side">
     <section class="card">
       <h2>Float</h2>
-      <h3 class="sub">Weigh the float in the tank</h3>
+      <div class="fld"><label for="mass">Mass in air</label><span class="inp"><input id="mass" type="number" step="0.1"><i>g</i></span></div>
+      <div class="fld"><label for="vol">Volume, bladder retracted</label><span class="inp"><input id="vol" type="number" step="0.1"><i>mL</i></span><small>Measured at the reference temperature, 0 dbar.</small></div>
+      <div class="fld"><label for="tref">Reference temperature</label><span class="inp"><input id="tref" type="number" step="0.001"><i>&deg;C</i></span></div>
+      <details class="fold"><summary>Work out mass and volume from a tank weighing</summary>
       <div class="fld"><label for="vc-dry">Dry weight, in air</label><span class="inp"><input id="vc-dry" type="number" step="0.1"><i>g</i></span></div>
       <div class="fld"><label for="vc-wet">Wet weight, in the tank</label><span class="inp"><input id="vc-wet" type="number" step="0.1"><i>g</i></span><small>Apparent weight hanging fully submerged, bladder fully retracted, no trapped air. Enter a negative number if the float pulls up on the scale.</small></div>
       <div class="fld"><label for="vc-t">Tank temperature</label><span class="inp"><input id="vc-t" type="number" step="0.001"><i>&deg;C</i></span></div>
@@ -171,16 +189,13 @@ th.m,td.m{color:var(--mod)}
       <label class="chk"><input id="vc-air" type="checkbox"> Correct the dry weight for air buoyancy</label>
       <div id="vc-out" class="fcout" role="status"></div>
       <div class="btns"><button type="button" id="vc-apply">Use as this float's mass, volume and reference temperature</button></div>
-      <h3 class="sub">Float values used by the model</h3>
-      <small style="display:block;margin:-2px 0 8px">Filled in by the button above, or type them directly.</small>
-      <div class="fld"><label for="mass">Mass in air</label><span class="inp"><input id="mass" type="number" step="0.1"><i>g</i></span></div>
-      <div class="fld"><label for="vol">Volume, bladder retracted</label><span class="inp"><input id="vol" type="number" step="0.1"><i>mL</i></span><small>Measured at the reference temperature, 0 dbar.</small></div>
-      <div class="fld"><label for="tref">Reference temperature</label><span class="inp"><input id="tref" type="number" step="0.001"><i>&deg;C</i></span></div>
-      <h2 style="margin-top:14px">Fixed for this float type</h2>
+      </details>
+      <details class="fold"><summary>Fixed for this float type</summary>
       <div class="fld"><label for="bladder">Bladder volume, full</label><span class="inp"><input id="bladder" type="number" readonly tabindex="-1" class="fixed"><i>mL</i></span></div>
       <div class="fld"><label for="khull">Hull compressibility</label><span class="inp"><input id="khull" type="number" readonly tabindex="-1" class="fixed"><i>10<sup>-6</sup>/dbar</i></span><small>Seawater is about 4.4. A hull stiffer than that holds depth.</small></div>
       <div class="fld"><label for="ahull">Hull thermal expansion</label><span class="inp"><input id="ahull" type="number" readonly tabindex="-1" class="fixed"><i>10<sup>-5</sup>/K</i></span></div>
       <div class="fld"><label for="diam">Waterline diameter</label><span class="inp"><input id="diam" type="number" readonly tabindex="-1" class="fixed" placeholder="n/a"><i>mm</i></span><small>Used only for the freeboard estimate. No ALTO diameter is on file, so none is shown.</small></div>
+      </details>
     </section>
 
     <section class="card">
@@ -219,26 +234,19 @@ th.m,td.m{color:var(--mod)}
         <input id="dv" type="range" min="-1000" max="30000" step="10">
         <span class="inp"><input id="dv-n" type="number" step="1" min="-1000" max="30000" aria-label="Added volume (mL)"><i>mL</i></span>
       </div>
-      <div class="row2">
-        <div class="lab">BZ-24 syntactic foam <span id="fm-out"></span></div>
-        <input id="fm" type="range" min="0" max="30000" step="10">
-        <span class="inp"><input id="fm-n" type="number" step="1" min="0" max="30000" aria-label="BZ-24 syntactic foam (mL)"><i>mL</i></span>
-      </div>
+      <h3 class="sub">BZ-24 syntactic foam for neutral buoyancy</h3>
+      <input id="fm-n" type="hidden" value="0">
+      <div class="fld"><label for="fc-depth">Pressure</label><span class="inp"><input id="fc-depth" type="number" step="10" min="0"><i>dbar</i></span><small>Float held with the bladder fully retracted. Uses the added mass and volume above.</small></div>
       <div class="chk"><input id="fm-wet" type="checkbox"><label for="fm-wet">Assume worst-case water uptake (1% of foam mass)</label></div>
-      <p class="notes" id="fm-info" style="margin:0 0 8px"></p>
+      <div id="fc-out" class="fcout" role="status"></div>
+      <div class="btns"><button type="button" id="fc-apply">Add this foam to the float</button><button type="button" id="fc-clear">Remove foam</button></div>
+      <p class="notes" id="fm-info" style="margin:8px 0"></p>
       <div id="fm-check" class="fmcheck" role="status"></div>
       <div class="btns">
         <button type="button" id="dm-fit">Ballast to hold target at 0 oil</button>
         <button type="button" id="dm-reset">Reset</button>
       </div>
-      <p class="notes" style="margin-top:8px">Negative mass or volume removes it. Added volume follows the hull's compressibility and thermal expansion. Foam adds its own volume and mass and compresses with the BZ-24 modulus. Orange shows the modified float against the teal baseline.</p>
-    </section>
-
-    <section class="card mod" id="foamcalc">
-      <h2>Foam for neutral buoyancy at depth</h2>
-      <div class="fld"><label for="fc-depth">Pressure</label><span class="inp"><input id="fc-depth" type="number" step="10" min="0"><i>dbar</i></span><small>Float held with the bladder fully retracted. Uses the added mass and volume set above, and the water uptake option.</small></div>
-      <div id="fc-out" class="fcout" role="status"></div>
-      <div class="btns"><button type="button" id="fc-apply">Use this foam in the what-if</button></div>
+      <p class="notes" style="margin-top:8px">Negative mass or volume removes it. Added volume follows the hull's compressibility and thermal expansion. Foam from the calculator adds its own volume and mass and compresses with the BZ-24 modulus. Orange shows the modified float against the teal baseline.</p>
     </section>
   </aside>
 
@@ -330,7 +338,7 @@ Ballast change to be neutral at P<sub>t</sub> with the bladder retracted = +B(P<
   <div class="eq">V<sub>foam</sub>(P) = V<sub>f0</sub> &middot; (1 &minus; &gamma;<sub>f</sub>P)<span class="n">(12)</span>
 m<sub>foam</sub> = &rho;<sub>f</sub> &middot; V<sub>f0</sub>   (&times; 1.01 with worst-case water uptake)<span class="n">(13)</span>
 B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</sub><span class="n">(14)</span></div>
-  <p>V<sub>f0</sub> is the foam volume you set on the slider and &rho;<sub>f</sub> = 390 kg/m&sup3;. The foam's net lift is added to the float's net buoyancy in equation 4. At the surface each mL of foam lifts about 0.63 g. The compressibility &gamma;<sub>f</sub> = 1/K is taken from the data sheet's compressive modulus, with K assumed equal to it: 220 ksi = 1.52 GPa gives &gamma;<sub>f</sub> = 6.6&times;10<sup>&minus;6</sup> /dbar. That is higher than seawater, so foam loses lift slightly faster with depth than the water gains it. Foam thermal expansion is neglected.</p>
+  <p>V<sub>f0</sub> is the foam volume from the calculator and &rho;<sub>f</sub> = 390 kg/m&sup3;. The foam's net lift is added to the float's net buoyancy in equation 4. At the surface each mL of foam lifts about 0.63 g. The compressibility &gamma;<sub>f</sub> = 1/K is taken from the data sheet's compressive modulus, with K assumed equal to it: 220 ksi = 1.52 GPa gives &gamma;<sub>f</sub> = 6.6&times;10<sup>&minus;6</sup> /dbar. That is higher than seawater, so foam loses lift slightly faster with depth than the water gains it. Foam thermal expansion is neglected.</p>
 
   <h3>11. Foam needed to be neutral at a chosen pressure</h3>
   <div class="eq">V<sub>f0</sub> = &minus;B<sub>0</sub> / [ &rho;(P<sub>d</sub>)(1 &minus; &gamma;<sub>f</sub>P<sub>d</sub>) &minus; &rho;<sub>f</sub> &middot; w ]<span class="n">(15)</span></div>
@@ -716,7 +724,7 @@ function analyse(fl,g,targetP,diamM){
     var diamM=num("diam",0)/1000;
     var base=readFloat(0,0,0), mod=readFloat(dm,dv,fm);
     var A=analyse(base,grid,target,diamM), B=analyse(mod,grid,target,diamM);
-    $("dm-out").textContent=sgn(dm,0)+" g"; $("dv-out").textContent=sgn(dv,0)+" mL"; $("fm-out").textContent=fm.toFixed(0)+" mL";
+    $("dm-out").textContent=sgn(dm,0)+" g"; $("dv-out").textContent=sgn(dv,0)+" mL";
     $("fm-info").textContent=fm>0?(f1(mod.mf*1000,0)+" g of foam at "+FOAM.dens+" kg/m\u00b3. Lift at the surface "+sgn(B.foamLiftG,0)+" g. "+f1(fm/FOAM.blockMl*100,1)+"% of a standard 26.0 L BZ-24 block."):"Density 0.39 g/cc (\u00b10.03), so each 100 mL of foam lifts about 63 g at the surface, \u00b13 g from density tolerance.";
     /* foam depth check, worst case: oil fully in */
     var fc=$("fm-check");
@@ -915,7 +923,7 @@ function analyse(fl,g,targetP,diamM){
     $(rangeId).addEventListener("input",function(){$(numId).value=$(rangeId).value;schedule();});
     $(numId).addEventListener("input",function(){var v=parseFloat($(numId).value);if(isFinite(v)){$(rangeId).value=v;}schedule();});
   }
-  link("oil","oil-n"); link("dm","dm-n"); link("dv","dv-n"); link("fm","fm-n");
+  link("oil","oil-n"); link("dm","dm-n"); link("dv","dv-n");
   $("fm-wet").addEventListener("change",schedule);
 
   ["mass","vol","tref","target"].forEach(function(id){$(id).addEventListener("input",schedule);});
@@ -925,7 +933,7 @@ function analyse(fl,g,targetP,diamM){
     ["mass","vol","tref","bladder","khull","ahull","diam","target"].forEach(function(k){$(k).value=p[k];});
     $("dm").min=-1000;$("dm").max=20000;$("dv").min=-1000;$("dv").max=30000;
     $("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;
-    $("fc-depth").value=1000;$("fm").max=30000;$("fm-n").value=0;$("fm").value=0;
+    $("fc-depth").value=1000;$("fm-n").value=0;
     $("oil").max=p.bladder;
     var a=analyse(readFloat(0,0),grid,p.target,num("diam",0)/1000);
     var o=Math.max(0,Math.min(p.bladder,a.oilTarget));
@@ -998,10 +1006,10 @@ function analyse(fl,g,targetP,diamM){
   $("fc-depth").addEventListener("input",schedule);
   $("fc-apply").addEventListener("click",function(){
     if(calc===null)return; var v=Math.round(calc*10)/10;
-    if(v>parseFloat($("fm").max))$("fm").max=Math.ceil(v*1.2);
-    $("fm-n").value=v;$("fm").value=v;render();
+    $("fm-n").value=v;render();
   });
-  $("dm-reset").addEventListener("click",function(){$("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;$("fm-n").value=0;$("fm").value=0;render();});
+  $("fc-clear").addEventListener("click",function(){$("fm-n").value=0;render();});
+  $("dm-reset").addEventListener("click",function(){$("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;$("fm-n").value=0;render();});
 
   /* re-colour charts when the theme changes */
   if(window.matchMedia){var mq=matchMedia("(prefers-color-scheme: dark)");(mq.addEventListener?mq.addEventListener("change",schedule):mq.addListener(schedule));}
