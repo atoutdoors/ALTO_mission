@@ -205,6 +205,8 @@ header details{margin-top:6px}header summary{min-height:24px;font-size:13px}
 .settings>details.more{grid-column:1/-1;margin:0}
 details.more>summary{font-size:13px;min-height:26px}
 details.more .settings{margin-top:8px}
+.simsum{margin:8px 0 4px;padding:8px 12px;background:var(--panel);border-radius:6px;font-size:13.5px}
+.simsum p{margin:2px 0}.simsum b{font-weight:600}.simsum .was{color:var(--acc);font-size:12.5px}
 details.foot{margin:16px 0 32px}
 #upd{display:none}
 section>h2,aside>h2{margin-bottom:10px}
@@ -268,7 +270,7 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
  <div class="settings">
   <label for="days">Days to simulate<input id="days" type="number" min="1" max="3650" step="1" value="30"></label>
   <label for="t0">Start (UTC)<input id="t0" type="datetime-local"></label>
-  <details class="more"><summary>More simulation settings</summary><div class="settings">
+  <details class="more"><summary>More simulation settings</summary><div class="simsum" id="simsum"></div><div class="settings">
   <label for="mode">Mission starts<select id="mode"><option value="depth">when deployed (sinks past MTD)</option><option value="timeout">by itself after MTS (no deployment)</option></select></label>
   <label for="down">Descent speed, cm/s<input id="down" type="number" min="0.5" max="100" step="0.5" value="10"></label>
   <label for="air">Air assist, minutes<input id="air" type="number" min="0" max="60" step="0.5" value="5"></label>
@@ -1364,6 +1366,19 @@ function toast(msg,note){
 }
 function renderSummary(){
   const r=runNow, o=opts();
+  { // profile count and per-phase cycle figures, shown under More simulation settings
+    const st=phaseStats(r), so=runOrig?phaseStats(runOrig):null;
+    const np=x=>x.cycles.filter(c=>!c.diag).length, nNow=np(r);
+    const was=(a,b)=>so&&a!==b?` <span class="was">(was ${esc(b)})</span>`:"";
+    const lines=[`<p><b>${nNow} profiles in ${o.days} days</b>${r.cycles.some(c=>c.diag)?" after the diagnostic dive":""}${runOrig?was(String(nNow),String(np(runOrig))):""}</p>`];
+    for(const ph of r.m.phases){
+      const s=st[ph], so2=so&&so[ph];
+      const now=s?fdur(s.sum/s.n):"never runs", before=so?(so2?fdur(so2.sum/so2.n):"never runs"):now;
+      const prof=s?Math.round(s.last.prof):null;
+      lines.push(`<p><b style="color:${pcol(ph)}">Phase ${ph}</b>: cycle ${esc(now)}${was(now,before)} · ${s?s.n:0} of ${r.m.get("MNM",ph,1)} cycles run · park ${r.m.get("DTD",ph,300)} dbar${prof!=null?` · profile from ${prof} dbar`:""}</p>`);
+    }
+    $("simsum").innerHTML=lines.join("");
+  }
   const w=[...new Set([...staticWarnings(r.m,o),...r.warns,...r.cycles.flatMap(c=>c.notes)])];
   let cc={W:[],N:[]}; if(mission.format==="command") try{cc=cmdChecks(buildFile());}catch(e){}
   const all=[...w.map(x=>[x,false]),...cc.W.map(x=>["alamo-cmd: "+x,false])];
