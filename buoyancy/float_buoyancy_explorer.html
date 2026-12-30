@@ -224,10 +224,10 @@ th.m,td.m{color:var(--mod)}
     </section>
 
     <div class="charts">
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 1</span>Water column</figcaption><div id="p-ts" class="plot"></div><p class="fig-c">Temperature and salinity against pressure. The dotted line marks the target pressure.</p></figure>
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 2</span>Net buoyancy against depth</figcaption><div id="p-net" class="plot"></div><p class="fig-c">Positive values rise. Thin lines: bladder empty. Thick lines: current oil. Dashed lines: modified float.</p></figure>
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 3</span>Equilibrium depth against oil</figcaption><div id="p-eq" class="plot"></div><p class="fig-c">Where the float stops sinking for each oil volume. 0 is the surface. Markers show the current oil.</p></figure>
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 4</span>Surface net buoyancy against oil</figcaption><div id="p-res" class="plot"></div><p class="fig-c">Net buoyancy at the surface. The zero crossing is the oil needed to hover.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 1</span>Temperature and salinity</figcaption><div id="p-ts" class="plot"></div><p class="fig-c">How to read: red is temperature (bottom axis), teal is salinity (top axis). Depth increases downward. The dotted line is your target depth.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 2</span>Net lift against depth</figcaption><div id="p-net" class="plot"></div><p class="fig-c">How to read: each line is the float's net lift at that depth. Right of zero it rises, left of zero it sinks, and a line crossing zero is where the float settles. Thick lines use your current oil, thin lines use none. Dashed orange is the modified float.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 3</span>Where the float settles for each amount of oil</figcaption><div id="p-eq" class="plot"></div><p class="fig-c">How to read: for each amount of oil in the bladder, the line shows the depth where the float settles. More oil moves it up. A flat line at 0 means it floats at the surface.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 4</span>Lift at the surface for each amount of oil</figcaption><div id="p-res" class="plot"></div><p class="fig-c">How to read: net lift at the surface for each amount of oil. Above 0 the float floats. The crossing is the oil that just holds it hovering with the hull awash. The right-hand end is the reserve with a full bladder.</p></figure>
     </div>
 
     <section class="notes">
@@ -502,7 +502,7 @@ button:hover{background:var(--bg)}
 .chart{margin:0;padding:0;border-radius:6px;overflow:hidden}
 .fig-h{display:flex;align-items:baseline;gap:10px;padding:11px 16px 0;font-size:13.5px;font-weight:600;color:var(--ink)}
 .fig-n{font-family:var(--font-mono);font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
-.chart .plot{height:380px}
+.chart .plot{height:420px}
 .fig-c{margin:0;padding:8px 16px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);line-height:1.4}
 .notes{font-size:12.5px}
 .foot{max-width:1120px;margin:0 auto;padding:18px 24px 40px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
@@ -731,70 +731,113 @@ function analyse(fl,g,targetP,diamM){
     /* plots */
     var ink=cv("--ink"), muted=cv("--muted"), grd=cv("--grid"), acc=cv("--accent"), mc=cv("--mod");
     var cfg={responsive:true,displaylogo:false,modeBarButtonsToRemove:["select2d","lasso2d"]};
-    function lay(title,xt,yt,extra){
-      var l={title:{text:""},
-        paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{family:cv("--font-body"),color:ink,size:12},
-        margin:{l:64,r:20,t:18,b:58},legend:{orientation:"h",y:-0.22,font:{size:11}},hovermode:"closest",hoverlabel:{font:{family:cv("--font-mono"),size:12},bgcolor:cv("--panel"),bordercolor:cv("--line"),font_color:ink},
-        xaxis:{title:{text:xt,font:{size:12,color:muted}},gridcolor:grd,zerolinecolor:muted,linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted,mirror:false},
-        yaxis:{title:{text:yt,font:{size:12,color:muted}},gridcolor:grd,zerolinecolor:grd,linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted}};
-      for(var k in extra){l[k]=extra[k];}
-      return l;
+    /* shared pieces */
+    var pmax=grid.n-1, red=cv("--bad"), full=base.Vb*1e6;
+    function ax(title,extra){
+      var o={title:{text:title,font:{size:13,color:muted}},gridcolor:grd,zerolinecolor:muted,linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted,tickfont:{size:12,color:ink}};
+      for(var k in extra)o[k]=extra[k]; return o;
     }
-    /* T/S */
+    var yDepth=function(extra){return ax("Depth (dbar; 1 dbar is about 1 m)",Object.assign({range:[pmax,0]},extra||{}));};
+    var tgtShape={type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}};
+    var tgtNote={xref:"paper",yref:"y",x:0.99,xanchor:"right",y:target,yanchor:"bottom",text:"target "+f1(target,0)+" dbar",showarrow:false,font:{size:11,color:muted}};
+    function label(o){return Object.assign({showarrow:false,font:{size:12,color:ink},bgcolor:cv("--panel"),borderpad:3},o);}
+    function lay(xaxis,yaxis,extra){
+      var l={title:{text:""},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{family:cv("--font-body"),color:ink,size:13},
+        margin:{l:70,r:24,t:30,b:62},legend:{orientation:"h",y:-0.2,font:{size:12}},hovermode:"closest",
+        hoverlabel:{font:{family:cv("--font-mono"),size:12},bgcolor:cv("--panel"),bordercolor:cv("--line")},
+        xaxis:xaxis,yaxis:yaxis};
+      for(var k in extra)l[k]=extra[k]; return l;
+    }
+    var differs=function(x,y){return x!==null&&y!==null&&Math.abs(x-y)>0.5;};
+
+    /* Fig 1: temperature and salinity, colour-coded axes */
     Plotly.react("p-ts",[
-      {x:Array.from(grid.T),y:Array.from(grid.P),mode:"lines",name:"Temperature (\u00b0C)",line:{color:"#d1493f",width:2},hovertemplate:"%{x:.2f} \u00b0C at %{y:.0f} dbar<extra></extra>"},
-      {x:Array.from(grid.S),y:Array.from(grid.P),mode:"lines",name:"Salinity (PSU)",xaxis:"x2",line:{color:acc,width:2},hovertemplate:"%{x:.3f} PSU at %{y:.0f} dbar<extra></extra>"}
-    ],lay("Water column","Temperature (\u00b0C)","Pressure (dbar)",{
-      xaxis2:{overlaying:"x",side:"top",title:{text:"Salinity (PSU)",font:{size:12,color:muted}},gridcolor:"rgba(0,0,0,0)",linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted},
-      yaxis:{title:{text:"Pressure (dbar)"},autorange:"reversed",gridcolor:grd,linecolor:grd},
-      margin:{l:64,r:20,t:56,b:58},
-      shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}]
+      {x:Array.from(grid.T),y:Array.from(grid.P),mode:"lines",name:"Temperature",line:{color:red,width:2.5},hovertemplate:"%{x:.2f} \u00b0C at %{y:.0f} dbar<extra></extra>"},
+      {x:Array.from(grid.S),y:Array.from(grid.P),mode:"lines",name:"Salinity",xaxis:"x2",line:{color:acc,width:2.5},hovertemplate:"%{x:.3f} PSU at %{y:.0f} dbar<extra></extra>"}
+    ],lay(ax("Temperature (\u00b0C)",{title:{text:"Temperature (\u00b0C)",font:{size:13,color:red}},tickfont:{size:12,color:red}}),yDepth(),{
+      xaxis2:ax("Salinity (PSU)",{overlaying:"x",side:"top",title:{text:"Salinity (PSU)",font:{size:13,color:acc}},tickfont:{size:12,color:acc},gridcolor:"rgba(0,0,0,0)"}),
+      margin:{l:70,r:24,t:62,b:50},showlegend:false,shapes:[tgtShape],annotations:[tgtNote]
     }),cfg);
 
-    /* net buoyancy vs depth */
-    function netTrace(hn,fl,oilMl,name,color,width,dash,grp){
+    /* Fig 2: net lift against depth */
+    function netTrace(hn,oilMl,name,color,width,dash){
       var x=new Array(grid.n), oo=oilMl*1e-6;
       for(var i=0;i<grid.n;i++)x[i]=(hn[i]+grid.rho[i]*oo)*1000;
-      return {x:x,y:Array.from(grid.P),mode:"lines",name:name,legendgroup:grp,line:{color:color,width:width,dash:dash},
-        hovertemplate:name+": %{x:.1f} g at %{y:.0f} dbar<extra></extra>"};
+      return {x:x,y:Array.from(grid.P),mode:"lines",name:name,line:{color:color,width:width,dash:dash},
+        hovertemplate:"%{x:.1f} g of net lift at %{y:.0f} dbar<extra>"+name+"</extra>"};
     }
-    var full=base.Vb*1e6;
-    Plotly.react("p-net",[
-      netTrace(A.hn,base,0,"0 mL, baseline",acc,1,"solid","b0"),
-      netTrace(B.hn,mod,0,"0 mL, modified",mc,1,"dash","m0"),
-      netTrace(A.hn,base,oil,oil.toFixed(1)+" mL, baseline",acc,3,"solid","b2"),
-      netTrace(B.hn,mod,oil,oil.toFixed(1)+" mL, modified",mc,3,"dash","m2")
-    ],lay("Net buoyancy against depth","Net buoyancy (g)   positive rises","Pressure (dbar)",{
-      yaxis:{title:{text:"Pressure (dbar)"},autorange:"reversed",gridcolor:grd,linecolor:grd},
-      shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}]
+    var t2=[netTrace(A.hn,0,"Baseline, bladder empty",acc,1.5,"solid"),
+      netTrace(B.hn,0,"Modified, bladder empty",mc,1.5,"dash"),
+      netTrace(A.hn,oil,"Baseline, "+oil.toFixed(1)+" mL oil",acc,3.5,"solid"),
+      netTrace(B.hn,oil,"Modified, "+oil.toFixed(1)+" mL oil",mc,3.5,"dash")];
+    var xlo=0,xhi=0; t2.forEach(function(t){for(var i=0;i<t.x.length;i++){if(t.x[i]<xlo)xlo=t.x[i];if(t.x[i]>xhi)xhi=t.x[i];}});
+    var xpad=(xhi-xlo)*0.06+1; xlo-=xpad; xhi+=xpad;
+    var depthTxt=function(eq){return eq===null?"deeper than "+pmax+" dbar":eq<=0?"the surface":f1(eq,0)+" dbar";};
+    function mk(x,y,color,sym){return {x:[x],y:[y],mode:"markers",showlegend:false,marker:{color:color,size:11,symbol:sym||"circle",line:{color:ink,width:1.5}},hoverinfo:"skip"};}
+    function boxNote(lines,x,y,xa,ya){return label({xref:"paper",yref:"paper",x:x,y:y,xanchor:xa,yanchor:ya,align:"left",text:lines.join("<br>"),font:{size:12,color:ink},bordercolor:cv("--line"),borderwidth:1,borderpad:7});}
+    var cA='<span style="color:'+acc+'">baseline</span>', cM='<span style="color:'+mc+'">modified</span>';
+    var same=function(x,y){return !differs(x,y)&&((x===null)===(y===null));};
+    var pair=function(same_,x,y){return same_?"both: "+y:cA+" "+x+" \u00b7 "+cM+" "+y;};
+    var settleLines=["<b>Settles at, with "+oil.toFixed(0)+" mL of oil</b>",pair(same(eqBase,eqMod),depthTxt(eqBase),depthTxt(eqMod))];
+    var t2all=t2.slice();
+    if(eqBase!==null)t2all.push(mk(0,eqBase,acc)); if(eqMod!==null&&differs(eqBase,eqMod))t2all.push(mk(0,eqMod,mc));
+    Plotly.react("p-net",t2all,lay(ax("Net lift (g): positive rises, negative sinks",{range:[xlo,xhi],zeroline:true,zerolinewidth:1.5}),yDepth(),{
+      shapes:[tgtShape,
+        {type:"rect",xref:"x",x0:-1e6,x1:0,yref:"paper",y0:0,y1:1,fillcolor:"rgba(179,38,30,.06)",line:{width:0},layer:"below"},
+        {type:"rect",xref:"x",x0:0,x1:1e6,yref:"paper",y0:0,y1:1,fillcolor:"rgba(35,114,74,.07)",line:{width:0},layer:"below"}],
+      annotations:[
+        label({xref:"x",yref:"paper",x:0,y:1.0,xanchor:"right",yanchor:"bottom",xshift:-6,text:"\u25c0 sinks",font:{size:12,color:red}}),
+        label({xref:"x",yref:"paper",x:0,y:1.0,xanchor:"left",yanchor:"bottom",xshift:6,text:"rises \u25b6",font:{size:12,color:cv("--good")}}),
+        tgtNote, boxNote(settleLines,0.02,0.04,"left","bottom")]
     }),cfg);
 
-    /* equilibrium depth vs oil */
+    /* Fig 3: settling depth against oil */
     var N=2000, xs=new Array(N+1), ya=new Array(N+1), ym=new Array(N+1);
-    for(var k=0;k<=N;k++){
-      var ov=full*k/N; xs[k]=ov;
-      ya[k]=equilibrium(A.hn,grid,ov); ym[k]=equilibrium(B.hn,grid,ov);
-    }
-    Plotly.react("p-eq",[
-      {x:xs,y:ya,mode:"lines",name:"Baseline",line:{color:acc,width:2},connectgaps:false,hovertemplate:"%{x:.1f} mL: %{y:.0f} dbar<extra>Baseline</extra>"},
-      {x:xs,y:ym,mode:"lines",name:"Modified",line:{color:mc,width:2,dash:"dash"},connectgaps:false,hovertemplate:"%{x:.1f} mL: %{y:.0f} dbar<extra>Modified</extra>"},
-      {x:[oil],y:[eqBase===null?null:eqBase],mode:"markers",name:"Current oil",marker:{color:acc,size:10,line:{color:ink,width:1.5}},hoverinfo:"skip"},
-      {x:[oil],y:[eqMod===null?null:eqMod],mode:"markers",showlegend:false,marker:{color:mc,size:10,line:{color:ink,width:1.5}},hoverinfo:"skip"}
-    ],lay("Equilibrium depth against oil","Oil in bladder (mL)","Equilibrium pressure (dbar)   0 = surface",{
-      yaxis:{title:{text:"Equilibrium pressure (dbar)   0 = surface"},range:[grid.n-1,-(grid.n-1)*0.03],gridcolor:grd,linecolor:grd},
-      shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}],
-      annotations:[{xref:"paper",yref:"y",x:1,xanchor:"right",y:target,yanchor:"bottom",text:"target",showarrow:false,font:{size:11,color:muted}}]
+    for(var k=0;k<=N;k++){var ov=full*k/N; xs[k]=ov; ya[k]=equilibrium(A.hn,grid,ov); ym[k]=equilibrium(B.hn,grid,ov);}
+    var ev=[
+      {x:xs,y:ya,mode:"lines",name:"Baseline",line:{color:acc,width:3},connectgaps:false,hovertemplate:"%{x:.1f} mL of oil: settles at %{y:.0f} dbar<extra>Baseline</extra>"},
+      {x:xs,y:ym,mode:"lines",name:"Modified",line:{color:mc,width:3,dash:"dash"},connectgaps:false,hovertemplate:"%{x:.1f} mL of oil: settles at %{y:.0f} dbar<extra>Modified</extra>"}];
+    function keyPt(x,y,color,sym){if(x>=0&&x<=full)ev.push(mk(x,y,color,sym));}
+    keyPt(A.oilTarget,target,acc,"diamond"); keyPt(B.oilTarget,target,mc,"diamond");
+    keyPt(A.oilSurface,0,acc,"triangle-down"); keyPt(B.oilSurface,0,mc,"triangle-down");
+    var oilTxt=function(x){return x<0?"none (too light)":x>full?"more than the bladder holds":f1(x,0)+" mL";};
+    var holdLines=["<b>Oil to hold "+f1(target,0)+" dbar</b> (diamond)",
+      pair(same(A.oilTarget,B.oilTarget),oilTxt(A.oilTarget),oilTxt(B.oilTarget)),
+      "<b>Floats at the surface above</b> (triangle)",
+      pair(same(A.oilSurface,B.oilSurface),oilTxt(A.oilSurface),oilTxt(B.oilSurface))];
+    var nonDeep=Math.max(isFinite(A.oilSurface)?A.oilSurface:0,isFinite(B.oilSurface)?B.oilSurface:0);
+    var x3hi=(nonDeep>0&&nonDeep<full)?Math.min(full,Math.max(nonDeep*1.4,oil*1.15,20)):full;
+    var notes3=[tgtNote,label({xref:"x",yref:"paper",x:oil,y:1,xanchor:"center",yanchor:"bottom",text:"your oil: "+oil.toFixed(0)+" mL",font:{size:11,color:muted}}),boxNote(holdLines,0.98,0.04,"right","bottom")];
+    if(ya[0]===null||ym[0]===null)notes3.push(label({xref:"paper",yref:"y",x:0.015,xanchor:"left",y:pmax*0.97,yanchor:"bottom",text:"little oil: sinks past the profile",font:{size:11,color:muted}}));
+    Plotly.react("p-eq",ev,lay(ax("Oil pumped into the bladder (mL)",{range:[0,x3hi]}),ax("Depth where the float settles (dbar)",{range:[pmax,-pmax*0.05]}),{
+      shapes:[tgtShape,{type:"line",xref:"x",x0:oil,x1:oil,yref:"paper",y0:0,y1:1,line:{color:muted,width:1,dash:"dot"}}],
+      annotations:notes3
     }),cfg);
 
-    /* surface net buoyancy vs oil */
+    /* Fig 4: lift at the surface against oil */
     var sx=[0,full], sa=[A.hn[0]*1000,(A.hn[0]+grid.rho[0]*base.Vb)*1000], sm=[B.hn[0]*1000,(B.hn[0]+grid.rho[0]*base.Vb)*1000];
-    Plotly.react("p-res",[
-      {x:sx,y:sa,mode:"lines",name:"Baseline",line:{color:acc,width:2},hovertemplate:"%{x:.1f} mL: %{y:.1f} g<extra>Baseline</extra>"},
-      {x:sx,y:sm,mode:"lines",name:"Modified",line:{color:mc,width:2,dash:"dash"},hovertemplate:"%{x:.1f} mL: %{y:.1f} g<extra>Modified</extra>"},
-      {x:[A.oilSurface],y:[0],mode:"markers",name:"Hover at surface",marker:{color:acc,size:10,symbol:"diamond",line:{color:ink,width:1.5}},hovertemplate:"%{x:.1f} mL neutral<extra>Baseline</extra>"},
-      {x:[B.oilSurface],y:[0],mode:"markers",showlegend:false,marker:{color:mc,size:10,symbol:"diamond",line:{color:ink,width:1.5}},hovertemplate:"%{x:.1f} mL neutral<extra>Modified</extra>"}
-    ],lay("Surface net buoyancy against oil","Oil in bladder (mL)","Net buoyancy at the surface (g)",{
-      shapes:[{type:"line",xref:"x",x0:oil,x1:oil,yref:"paper",y0:0,y1:1,line:{color:muted,width:1,dash:"dot"}}]
+    var lo=Math.min(sa[0],sm[0],0), hi=Math.max(sa[1],sm[1],0), pad4=(hi-lo)*0.12+1;
+    var rv=[
+      {x:sx,y:sa,mode:"lines",name:"Baseline",line:{color:acc,width:3},hovertemplate:"%{x:.1f} mL of oil: %{y:.1f} g of lift<extra>Baseline</extra>"},
+      {x:sx,y:sm,mode:"lines",name:"Modified",line:{color:mc,width:3,dash:"dash"},hovertemplate:"%{x:.1f} mL of oil: %{y:.1f} g of lift<extra>Modified</extra>"},
+      mk(full,sa[1],acc), mk(full,sm[1],mc)];
+    if(A.oilSurface>=0&&A.oilSurface<=full)rv.push(mk(A.oilSurface,0,acc,"diamond"));
+    if(B.oilSurface>=0&&B.oilSurface<=full)rv.push(mk(B.oilSurface,0,mc,"diamond"));
+    var gTxt=function(g){return sgn(g,0)+" g";};
+    var resLines=["<b>Oil that just hovers</b> (diamond)",
+      pair(same(A.oilSurface,B.oilSurface),oilTxt(A.oilSurface),oilTxt(B.oilSurface)),
+      "<b>Reserve, full bladder</b> (circle)",
+      pair(same(A.reserveG,B.reserveG),gTxt(A.reserveG),gTxt(B.reserveG))];
+    var notes4=[label({xref:"paper",yref:"y",x:0.99,xanchor:"right",y:0,yanchor:"bottom",text:"\u25b2 floats",font:{size:12,color:cv("--good")}}),
+      label({xref:"paper",yref:"y",x:0.99,xanchor:"right",y:0,yanchor:"top",text:"\u25bc sinks",font:{size:12,color:red}}),
+      label({xref:"x",yref:"paper",x:oil,y:1,xanchor:"center",yanchor:"bottom",text:"your oil: "+oil.toFixed(0)+" mL",font:{size:11,color:muted}}),
+      boxNote(resLines,0.02,0.97,"left","top")];
+    Plotly.react("p-res",rv,lay(ax("Oil pumped into the bladder (mL)"),ax("Lift at the surface (g)",{range:[lo-pad4,hi+pad4],zeroline:true,zerolinewidth:1.5}),{
+      shapes:[
+        {type:"rect",xref:"paper",x0:0,x1:1,yref:"y",y0:0,y1:1e6,fillcolor:"rgba(35,114,74,.07)",line:{width:0},layer:"below"},
+        {type:"rect",xref:"paper",x0:0,x1:1,yref:"y",y0:-1e6,y1:0,fillcolor:"rgba(179,38,30,.06)",line:{width:0},layer:"below"},
+        {type:"line",xref:"x",x0:oil,x1:oil,yref:"paper",y0:0,y1:1,line:{color:muted,width:1,dash:"dot"}}],
+      annotations:notes4
     }),cfg);
   }
 
