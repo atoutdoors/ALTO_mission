@@ -172,6 +172,9 @@ th.m,td.m{color:var(--mod)}
 .fold>summary::-webkit-details-marker{display:none}
 .sub{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
 @media (max-width:980px){.side{position:static;max-height:none;overflow:visible}}
+.chart.minor{background:transparent;border-style:dashed}
+.chart.minor .plot{height:300px}
+.chart.minor .fig-h{font-size:12.5px;color:var(--muted)}
 </style>
 <div class="wrap">
   <aside class="side">
@@ -259,10 +262,10 @@ th.m,td.m{color:var(--mod)}
     </section>
 
     <div class="charts">
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 1</span>Temperature and salinity</figcaption><div id="p-ts" class="plot"></div><p class="fig-c">How to read: red is temperature (bottom axis), teal is salinity (top axis). Depth increases downward. The dotted line is your target depth.</p></figure>
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 2</span>Net lift against depth</figcaption><div id="p-net" class="plot"></div><p class="fig-c">How to read: each line is the float's net lift at that depth. Right of zero it rises, left of zero it sinks, and a line crossing zero is where the float settles. Thick lines use your current oil, thin lines use none. Dashed orange is the modified float.</p></figure>
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 3</span>Where the float settles for each amount of oil</figcaption><div id="p-eq" class="plot"></div><p class="fig-c">How to read: for each amount of oil in the bladder, the line shows the depth where the float settles. More oil moves it up. A flat line at 0 means it floats at the surface.</p></figure>
-      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 4</span>Lift at the surface for each amount of oil</figcaption><div id="p-res" class="plot"></div><p class="fig-c">How to read: net lift at the surface for each amount of oil. Above 0 the float floats. The crossing is the oil that just holds it hovering with the hull awash. The right-hand end is the reserve with a full bladder.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 1</span>Net lift against depth</figcaption><div id="p-net" class="plot"></div><p class="fig-c">How to read: each line is the float's net lift at that depth. Right of zero it rises, left of zero it sinks, and a line crossing zero is where the float settles. Thick lines use your current oil, thin lines use none. Dashed orange is the modified float.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 2</span>Where the float settles for each amount of oil</figcaption><div id="p-eq" class="plot"></div><p class="fig-c">How to read: for each amount of oil in the bladder, the line shows the depth where the float settles. More oil moves it up. A flat line at 0 means it floats at the surface.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 3</span>Lift at the surface for each amount of oil</figcaption><div id="p-res" class="plot"></div><p class="fig-c">How to read: net lift at the surface for each amount of oil. Above 0 the float floats. The crossing is the oil that just holds it hovering with the hull awash. The right-hand end is the reserve with a full bladder.</p></figure>
+      <figure class="chart minor"><figcaption class="fig-h"><span class="fig-n">Fig. 4</span>Water column used (temperature and salinity)</figcaption><div id="p-ts" class="plot"></div><p class="fig-c">How to read: red is temperature (bottom axis), teal is salinity (top axis). Depth increases downward. The dotted line is your target depth.</p></figure>
     </div>
 
     <section class="notes">
