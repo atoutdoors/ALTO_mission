@@ -158,6 +158,18 @@ th.m,td.m{color:var(--mod)}
 
 <div class="wrap">
   <aside class="side">
+    <section class="card mod" id="volcalc">
+      <h2>Volume from dry and wet weight</h2>
+      <div class="fld"><label for="vc-dry">Dry weight, in air</label><span class="inp"><input id="vc-dry" type="number" step="0.1"><i>g</i></span></div>
+      <div class="fld"><label for="vc-wet">Wet weight, in the tank</label><span class="inp"><input id="vc-wet" type="number" step="0.1"><i>g</i></span><small>Apparent weight hanging fully submerged, bladder fully retracted, no trapped air. Enter a negative number if the float pulls up on the scale.</small></div>
+      <div class="fld"><label for="vc-t">Tank temperature</label><span class="inp"><input id="vc-t" type="number" step="0.001"><i>&deg;C</i></span></div>
+      <div class="fld"><label for="vc-s">Tank salinity</label><span class="inp"><input id="vc-s" type="number" step="0.001"><i>PSU</i></span></div>
+      <div class="fld"><label for="vc-r">Tank density, if measured</label><span class="inp"><input id="vc-r" type="number" step="0.01" placeholder="from T and S"><i>kg/m&sup3;</i></span><small>Optional. Overrides the density worked out from temperature and salinity.</small></div>
+      <label class="chk"><input id="vc-air" type="checkbox"> Correct the dry weight for air buoyancy</label>
+      <div id="vc-out" class="fcout" role="status"></div>
+      <div class="btns"><button type="button" id="vc-apply">Use as this float's mass, volume and reference temperature</button></div>
+    </section>
+
     <section class="card">
       <h2>Float</h2>
       <div class="fld"><label for="mass">Mass in air</label><span class="inp"><input id="mass" type="number" step="0.1"><i>g</i></span></div>
@@ -219,18 +231,6 @@ th.m,td.m{color:var(--mod)}
         <button type="button" id="dm-reset">Reset</button>
       </div>
       <p class="notes" style="margin-top:8px">Negative mass or volume removes it. Added volume follows the hull's compressibility and thermal expansion. Foam adds its own volume and mass and compresses with the BZ-24 modulus. Orange shows the modified float against the teal baseline.</p>
-    </section>
-
-    <section class="card mod" id="volcalc">
-      <h2>Volume from dry and wet weight</h2>
-      <div class="fld"><label for="vc-dry">Dry weight, in air</label><span class="inp"><input id="vc-dry" type="number" step="0.1"><i>g</i></span></div>
-      <div class="fld"><label for="vc-wet">Wet weight, in the tank</label><span class="inp"><input id="vc-wet" type="number" step="0.1"><i>g</i></span><small>Apparent weight hanging fully submerged, bladder fully retracted, no trapped air. Enter a negative number if the float pulls up on the scale.</small></div>
-      <div class="fld"><label for="vc-t">Tank temperature</label><span class="inp"><input id="vc-t" type="number" step="0.001"><i>&deg;C</i></span></div>
-      <div class="fld"><label for="vc-s">Tank salinity</label><span class="inp"><input id="vc-s" type="number" step="0.001"><i>PSU</i></span></div>
-      <div class="fld"><label for="vc-r">Tank density, if measured</label><span class="inp"><input id="vc-r" type="number" step="0.01" placeholder="from T and S"><i>kg/m&sup3;</i></span><small>Optional. Overrides the density worked out from temperature and salinity.</small></div>
-      <label class="chk"><input id="vc-air" type="checkbox"> Correct the dry weight for air buoyancy</label>
-      <div id="vc-out" class="fcout" role="status"></div>
-      <div class="btns"><button type="button" id="vc-apply">Use as this float's mass, volume and reference temperature</button></div>
     </section>
 
     <section class="card mod" id="foamcalc">
