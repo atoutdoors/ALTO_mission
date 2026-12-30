@@ -223,7 +223,7 @@ th.m,td.m{color:var(--mod)}
 
     <section class="card mod" id="foamcalc">
       <h2>Foam for neutral buoyancy at depth</h2>
-      <div class="fld"><label for="fc-depth">Depth</label><span class="inp"><input id="fc-depth" type="number" step="10" min="0"><i>m</i></span><small>Float held with the bladder fully retracted. Uses the added mass and volume set above, and the water uptake option.</small></div>
+      <div class="fld"><label for="fc-depth">Pressure</label><span class="inp"><input id="fc-depth" type="number" step="10" min="0"><i>dbar</i></span><small>Float held with the bladder fully retracted. Uses the added mass and volume set above, and the water uptake option.</small></div>
       <div id="fc-out" class="fcout" role="status"></div>
       <div class="btns"><button type="button" id="fc-apply">Use this foam in the what-if</button></div>
     </section>
@@ -319,9 +319,9 @@ m<sub>foam</sub> = &rho;<sub>f</sub> &middot; V<sub>f0</sub>   (&times; 1.01 wit
 B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</sub><span class="n">(14)</span></div>
   <p>V<sub>f0</sub> is the foam volume you set on the slider and &rho;<sub>f</sub> = 390 kg/m&sup3;. The foam's net lift is added to the float's net buoyancy in equation 4. At the surface each mL of foam lifts about 0.63 g. The compressibility &gamma;<sub>f</sub> = 1/K is taken from the data sheet's compressive modulus, with K assumed equal to it: 220 ksi = 1.52 GPa gives &gamma;<sub>f</sub> = 6.6&times;10<sup>&minus;6</sup> /dbar. That is higher than seawater, so foam loses lift slightly faster with depth than the water gains it. Foam thermal expansion is neglected.</p>
 
-  <h3>11. Foam needed to be neutral at a chosen depth</h3>
+  <h3>11. Foam needed to be neutral at a chosen pressure</h3>
   <div class="eq">V<sub>f0</sub> = &minus;B<sub>0</sub> / [ &rho;(P<sub>d</sub>)(1 &minus; &gamma;<sub>f</sub>P<sub>d</sub>) &minus; &rho;<sub>f</sub> &middot; w ]<span class="n">(15)</span></div>
-  <p>B<sub>0</sub> is the net buoyancy at the chosen depth with the bladder retracted, the added mass and added volume included but no foam. P<sub>d</sub> is that depth as a pressure (equation 11 above) and w is 1.01 with the water-uptake option, otherwise 1. Setting equation 14 plus B<sub>0</sub> to zero gives equation 15. The denominator is the net lift of one cubic metre of foam at depth, about 640 kg at 1000 m. If B<sub>0</sub> is already zero or positive, no foam can help and the calculator says how much mass would. The density range shown uses the data sheet's &plusmn;0.03 g/cc.</p>
+  <p>B<sub>0</sub> is the net buoyancy at the chosen depth with the bladder retracted, the added mass and added volume included but no foam. P<sub>d</sub> is the pressure you enter, in dbar, and w is 1.01 with the water-uptake option, otherwise 1. Setting equation 14 plus B<sub>0</sub> to zero gives equation 15. The denominator is the net lift of one cubic metre of foam at depth, about 640 kg at 1000 dbar. If B<sub>0</sub> is already zero or positive, no foam can help and the calculator says how much mass would. The density range shown uses the data sheet's &plusmn;0.03 g/cc.</p>
 
   <h3>12. The "what if" panel</h3>
   <p>Added mass &Delta;m is added to <code>m</code>. Added volume &Delta;V is added to <code>V<sub>0</sub></code>, so it compresses and expands with the hull. Foam volume is added separately by equations 12 to 14. The orange curves repeat every calculation above with those two changes. The "Ballast to hold target" button sets &Delta;m to the value from equation 10 so that the retracted float is neutral at the target.</p>
@@ -432,7 +432,7 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
     <li><b>Density.</b> The implementation gives 1027.67547 and 1023.34306 kg/m&sup3; at 0 dbar for S = 35 and T = 5 and 25 &deg;C, and 1069.48914 and 1062.53817 kg/m&sup3; at 10,000 dbar. These match the UNESCO check values as I recall them from Fofonoff and Millard (1983). I did not retrieve that document in this session, so please confirm against it if the exact numbers matter.</li>
     <li><b>Two implementations.</b> Without foam, the Python script and the web page agree on the #9291 example: 301.04 g reserve, 95.9 mL to hover, 75.3 mL to hold 500 dbar, and a 1188.8 dbar equilibrium at the 8440 g target mass.</li>
     <li><b>Foam.</b> For 108 mL of foam on #9291, the page's results (68.4 g surface lift, &minus;8.8 g net at 500 dbar, 1155 dbar equilibrium) match a separate short numpy calculation written for this check. That calculation is not part of the command-line script, which has no foam option.</li>
-    <li><b>Foam calculator.</b> For #9291 as weighed at 1000 m (991 dbar) the calculator gives 112.4 mL of foam, matching a separate numpy calculation (&minus;71.4 g net buoyancy before foam). Applying that foam to the what-if puts the retracted equilibrium at 990 dbar.</li>
+    <li><b>Foam calculator.</b> For #9291 as weighed at 990.6 dbar (1000 m) the calculator gave 112.4 mL of foam, matching a separate numpy calculation (&minus;71.4 g net buoyancy before foam). Applying that foam to the what-if puts the retracted equilibrium at 990 dbar. The calculator now takes pressure directly, so the same answer comes from entering 990.6.</li>
     <li><b>Hand check.</b> The note's arithmetic reproduces to within rounding (see the worked example).</li>
     <li><b>Page render.</b> The web page was loaded in a headless browser with no script errors, and its ALTO preset recalculated correctly.</li>
   </ul>
@@ -711,15 +711,15 @@ function analyse(fl,g,targetP,diamM){
 
     /* foam calculator: foam volume that makes the retracted float neutral at a chosen depth */
     (function(){
-      var out=$("fc-out"), depthM=Math.max(0,num("fc-depth",1000)), cP=depthToPressure(depthM);
+      var out=$("fc-out"), cP=Math.max(0,num("fc-depth",1000));
       calc=null;
-      if(cP>grid.n-1){out.innerHTML='<p class="msg bad">That depth is deeper than the profile ('+(grid.n-1)+' dbar). Upload a deeper profile or pick a shallower depth.</p>';return;}
+      if(cP>grid.n-1){out.innerHTML='<p class="msg bad">That pressure is deeper than the profile ('+(grid.n-1)+' dbar). Upload a deeper profile or pick a lower pressure.</p>';return;}
       var noFoam=readFloat(dm,dv,0), hn0=hullNet(noFoam,grid), i0=Math.floor(cP), i1=Math.min(grid.n-1,i0+1), w=cP-i0;
       var B0=hn0[i0]*(1-w)+hn0[i1]*w, rho=grid.rho[i0]*(1-w)+grid.rho[i1]*w;
       var wet=$("fm-wet").checked?1+FOAM.gain:1;
       var vol=function(dens){return -B0/(rho*(1-FOAM.kf*cP)-dens*wet)*1e6;};
       if(B0>=0){
-        out.innerHTML='<p class="msg bad">With the added mass and volume set above, the float is already '+sgn(B0*1000,1)+' g buoyant at '+f1(depthM,0)+' m with the oil fully in. Foam only adds lift, so none is needed. To be neutral there, add about '+f1(B0*1000,1)+' g of mass.</p>';return;
+        out.innerHTML='<p class="msg bad">With the added mass and volume set above, the float is already '+sgn(B0*1000,1)+' g buoyant at '+f1(cP,0)+' dbar with the oil fully in. Foam only adds lift, so none is needed. To be neutral there, add about '+f1(B0*1000,1)+' g of mass.</p>';return;
       }
       var v=vol(FOAM.dens), vlo=vol(FOAM.dens-30), vhi=vol(FOAM.dens+30);
       var withFoam=readFloat(dm,dv,v), an=analyse(withFoam,grid,cP,0);
@@ -732,7 +732,7 @@ function analyse(fl,g,targetP,diamM){
         '<tr><td>Share of a standard 26.0 L block</td><td>'+f1(v/FOAM.blockMl*100,1)+'%</td></tr>'+
         '<tr><td>Foam lift at the surface</td><td>'+sgn(an.foamLiftG,0)+' g</td></tr>'+
         '<tr><td>Surface reserve, full bladder</td><td>'+sgn(an.reserveG,0)+' g</td></tr>'+
-        '<tr><td>Pressure at '+f1(depthM,0)+' m</td><td>'+f1(cP,0)+' dbar</td></tr></tbody></table>'+chk;
+        '<tr><td>Approximate depth</td><td>'+f1(pressureToDepth(cP),0)+' m</td></tr></tbody></table>'+chk;
       calc=v;
     })();
     $("oil-out").textContent=oil.toFixed(1)+" mL ("+(base.Vb>0?(oil/(base.Vb*1e6)*100).toFixed(0):"0")+"%)";
