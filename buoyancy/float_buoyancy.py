@@ -64,15 +64,22 @@ def density(S, T, P_dbar):
     r0 = _rho0(S, T)
     return r0/(1.0 - p_bar/_secant_bulk(S, T, p_bar))
 
-def depth_to_pressure(z, lat=30.0):
-    """Saunders (1981): depth (m) -> pressure (dbar)."""
-    z = np.asarray(z, float)
+def pressure_to_depth(p, lat=30.0):
+    """Depth (m) from sea pressure (dbar): Fofonoff & Millard (1983) eq. 25, standard ocean."""
+    p = np.asarray(p, float)
     x = np.sin(np.deg2rad(lat))**2
-    g = 9.780318*(1 + (5.2788e-3 + 2.36e-5*x)*x) + 1.092e-6*z
-    # Fofonoff & Millard (1983) inverse-ish via iteration on the Saunders form
-    c1 = (5.92e-3 + x*5.25e-3)
-    # z = ((1-c1)-sqrt((1-c1)^2-8.84e-6*p))/4.42e-6  -> p = ...
-    return ((1 - c1)**2 - ((1 - c1) - 4.42e-6*z)**2)/8.84e-6
+    gr = 9.780318*(1 + (5.2788e-3 + 2.36e-5*x)*x) + 1.092e-6*p
+    return ((((-1.82e-15*p + 2.279e-10)*p - 2.2512e-5)*p + 9.72659)*p)/gr
+
+def depth_to_pressure(z, lat=30.0):
+    """Sea pressure (dbar) from depth (m): Newton inversion of pressure_to_depth."""
+    z = np.asarray(z, float)
+    p = z*1.01
+    for _ in range(30):
+        f = pressure_to_depth(p, lat) - z
+        d = (pressure_to_depth(p + 0.01, lat) - pressure_to_depth(p, lat))/0.01
+        p = p - f/d
+    return p
 
 
 # ---------- profile handling

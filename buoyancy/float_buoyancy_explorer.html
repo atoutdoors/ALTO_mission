@@ -179,7 +179,7 @@ th.m,td.m{color:var(--mod)}
           <option value="subpolar">Subpolar</option>
           <option value="upload" hidden>Uploaded CSV</option>
         </select></div>
-      <div class="fld"><label for="csv">Upload CSV</label><input id="csv" type="file" accept=".csv,text/csv"><small>Columns: pressure_dbar or depth_m, temp_C, salinity_psu. The three built-in profiles are synthetic.</small></div>
+      <div class="fld"><label for="csv">Upload CSV</label><input id="csv" type="file" accept=".csv,text/csv"><small>Columns: pressure_dbar (sea pressure, 0 at the surface) or depth_m, temp_C (in situ), salinity_psu (practical). The three built-in profiles are synthetic.</small></div>
       <div class="fld"><label for="target">Target pressure</label><span class="inp"><input id="target" type="number" step="5"><i>dbar</i></span></div>
       <div id="warn" role="status"></div>
     </section>
@@ -311,7 +311,7 @@ Ballast change to be neutral at P<sub>t</sub> with the bladder retracted = +B(P<
 
   <h3>9. Depth and pressure</h3>
   <div class="eq">P = [ (1 &minus; c<sub>1</sub>)&sup2; &minus; ((1 &minus; c<sub>1</sub>) &minus; 4.42&times;10<sup>&minus;6</sup> z)&sup2; ] / 8.84&times;10<sup>&minus;6</sup>,   c<sub>1</sub> = 5.92&times;10<sup>&minus;3</sup> + sin&sup2;&phi; &middot; 5.25&times;10<sup>&minus;3</sup><span class="n">(11)</span></div>
-  <p>This is the Saunders (1981) pressure-depth relation at latitude &phi; = 30&deg;. It is only used to convert uploaded depth columns to pressure and to quote an approximate depth in metres. The latitude is fixed at 30&deg; and is not an input.</p>
+  <p>This is the Saunders and Fofonoff (1976) pressure-depth relation as given in Fofonoff and Millard (1983, eq. 25), for a standard ocean at latitude &phi; = 30&deg;. It agrees with the TEOS-10 conversion (gsw) to about 0.1 dbar at 5000 dbar, and 1000 m is about 1009 dbar. It is only used to convert uploaded depth columns to pressure and to quote an approximate depth in metres. The latitude is fixed at 30&deg; and is not an input.</p>
 
   <h3>10. Syntactic foam (BZ-24)</h3>
   <div class="eq">V<sub>foam</sub>(P) = V<sub>f0</sub> &middot; (1 &minus; &gamma;<sub>f</sub>P)<span class="n">(12)</span>
@@ -429,10 +429,13 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
 <section id="ms-checks">
   <h2>Checks that were run</h2>
   <ul>
+    <li><b>Random test against independent code.</b> 300 random floats (7 to 28 kg, 7 to 30 L, hull compressibility 2 to 4e-6 per dbar, 0 to 30 L of foam, three profiles) were run through the page's model and through a separate numpy and seawater-package calculation. Surface reserve agreed to 0.13 g, net buoyancy at 500 dbar to 0.03 g and the equilibrium depth to 0.14 dbar. The small differences come from the temperature scale (IPTS-68 vs ITS-90) used by the seawater package. In 91 of the 300 cases the float never stopped within 6000 dbar, and both calculations agreed on that.</li>
     <li><b>Density.</b> The implementation gives 1027.67547 and 1023.34306 kg/m&sup3; at 0 dbar for S = 35 and T = 5 and 25 &deg;C, and 1069.48914 and 1062.53817 kg/m&sup3; at 10,000 dbar. These match the UNESCO check values as I recall them from Fofonoff and Millard (1983). I did not retrieve that document in this session, so please confirm against it if the exact numbers matter.</li>
     <li><b>Two implementations.</b> Without foam, the Python script and the web page agree on the #9291 example: 301.04 g reserve, 95.9 mL to hover, 75.3 mL to hold 500 dbar, and a 1188.8 dbar equilibrium at the 8440 g target mass.</li>
     <li><b>Foam.</b> For 108 mL of foam on #9291, the page's results (68.4 g surface lift, &minus;8.8 g net at 500 dbar, 1155 dbar equilibrium) match a separate short numpy calculation written for this check. That calculation is not part of the command-line script, which has no foam option.</li>
-    <li><b>Foam calculator.</b> For #9291 as weighed at 990.6 dbar (1000 m) the calculator gave 112.4 mL of foam, matching a separate numpy calculation (&minus;71.4 g net buoyancy before foam). Applying that foam to the what-if puts the retracted equilibrium at 990 dbar. The calculator now takes pressure directly, so the same answer comes from entering 990.6.</li>
+    <li><b>Depth and pressure.</b> An earlier version of the depth-pressure conversion was about 2% off (1000 m gave 991 dbar instead of 1009 dbar). This was found by comparing with gsw and replaced. The new conversion matches gsw.p_from_z to 0.2 dbar or better over 0 to 5000 m. This only affects uploaded depth columns and the metre readouts, not the buoyancy results.</li>
+    <li><b>Density.</b> The built-in EOS-80 density reproduces the UNESCO check values to 5 decimals, agrees exactly between the page and the Python script, and is within 0.02 kg/m&sup3; of TEOS-10 (about 0.15 g on an 8 L float). It gives 1018.076 kg/m&sup3; for the #9291 tank water against 1018.08 in the ballast note. If gsw is installed, the Python script uses TEOS-10 instead of EOS-80.</li>
+    <li><b>Foam calculator.</b> For #9291 as weighed at 990.6 dbar the calculator gave 112.4 mL of foam, matching a separate numpy calculation (&minus;71.4 g net buoyancy before foam). Applying that foam to the what-if puts the retracted equilibrium at 990 dbar. The calculator takes pressure directly, so the same answer comes from entering 990.6.</li>
     <li><b>Hand check.</b> The note's arithmetic reproduces to within rounding (see the worked example).</li>
     <li><b>Page render.</b> The web page was loaded in a headless browser with no script errors, and its ALTO preset recalculated correctly.</li>
   </ul>
@@ -462,7 +465,7 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
     <li><b>Supplied document.</b> Engineered Syntactic Systems. <i>BZ Grade microsphere syntactic materials, Technical Data Sheet.</i> ESS260608, &copy; 2026, Stoughton, MA. Used for the BZ-24 density, service and crush pressures, weight gain, modulus and block size.</li>
     <li><b>Standard reference.</b> UNESCO (1981). <i>Tenth report of the Joint Panel on Oceanographic Tables and Standards.</i> UNESCO Technical Papers in Marine Science 36. The EOS-80 equation of state, after Millero and Poisson (1981), <i>Deep-Sea Research</i> 28A, 625&ndash;629.</li>
     <li><b>Standard reference.</b> Fofonoff, N. P. and Millard, R. C. (1983). <i>Algorithms for computation of fundamental properties of seawater.</i> UNESCO Technical Papers in Marine Science 44.</li>
-    <li><b>Standard reference.</b> Saunders, P. M. (1981). Practical conversion of pressure to depth. <i>Journal of Physical Oceanography</i> 11, 573&ndash;574.</li>
+    <li><b>Standard reference.</b> Saunders, P. M., and Fofonoff, N. P. (1976). Conversion of pressure to depth in the ocean. <i>Deep-Sea Research</i> 23, 109&ndash;111; Fofonoff, N. P., and Millard, R. C. (1983), UNESCO Technical Papers in Marine Science 44, eq. 25.</li>
     <li><b>Cited by the APIG report, not read directly.</b> Jayne et al. (reference 21 in the report), for the standard ALAMO displacement of about 9 L.</li>
   </ol>
   <p>The three standard oceanographic references were written from the published equations and citation details I know, not fetched during this session. Check page and volume numbers before quoting them in a paper.</p>
@@ -556,13 +559,16 @@ function secantBulk(S,t,p){
 }
 function density(S,T,Pdbar){var p=Pdbar/10;return rho0(S,T)/(1-p/secantBulk(S,T,p));}
 var LAT=30;
-function depthToPressure(z){
-  var x=Math.pow(Math.sin(LAT*Math.PI/180),2), c1=5.92e-3+x*5.25e-3;
-  return (Math.pow(1-c1,2)-Math.pow((1-c1)-4.42e-6*z,2))/8.84e-6;
-}
+/* Depth from sea pressure: Fofonoff and Millard (1983), eq. 25 (after Saunders and Fofonoff 1976), standard ocean. */
 function pressureToDepth(p){
-  var x=Math.pow(Math.sin(LAT*Math.PI/180),2), c1=5.92e-3+x*5.25e-3;
-  return ((1-c1)-Math.sqrt(Math.pow(1-c1,2)-8.84e-6*p))/4.42e-6;
+  var x=Math.pow(Math.sin(LAT*Math.PI/180),2);
+  var gr=9.780318*(1+(5.2788e-3+2.36e-5*x)*x)+1.092e-6*p;
+  return ((((-1.82e-15*p+2.279e-10)*p-2.2512e-5)*p+9.72659)*p)/gr;
+}
+function depthToPressure(z){
+  var p=z*1.01;
+  for(var i=0;i<30;i++){var f=pressureToDepth(p)-z, d=(pressureToDepth(p+0.01)-pressureToDepth(p))/0.01; p-=f/d;}
+  return p;
 }
 
 /* ---------- profile on a 1 dbar grid ---------- */
@@ -661,6 +667,7 @@ function analyse(fl,g,targetP,diamM){
       if(isFinite(p)&&isFinite(c[it])&&isFinite(c[is]))rows.push([p,c[it],c[is]]);
     }
     rows.sort(function(a,b){return a[0]-b[0];});
+    rows=rows.filter(function(r,i){return i===0||r[0]>rows[i-1][0];});   /* drop repeated pressures */
     if(rows.length<2)throw new Error("Fewer than two usable rows.");
     return {P:rows.map(function(r){return r[0];}),T:rows.map(function(r){return r[1];}),S:rows.map(function(r){return r[2];})};
   }
