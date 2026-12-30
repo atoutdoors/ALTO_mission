@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple float ballast calculator</title>
+<meta name="claude:search" content="A short ballast calculator for ALAMO and ALTO profiling floats. Enter the dry weight, wet weight and tank water, and read the volume, surface reserve, settling depth, oil to hold a target pressure, and the weight or BZ-24 foam change that makes the float neutral there. One screen with a drawing of the water column. The simple version of the Float buoyancy explorer.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a1f);--panel:light-dark(#eef4f7,#15252c);--ink:light-dark(#0f1b24,#e3edf0);--muted:light-dark(#4f5e67,#9fb2ba);--line:light-dark(#c9d4db,#35505b);--accent:light-dark(#0b6580,#4cc2d6);--act:light-dark(#b03a0a,#ff9a5c);--bad:light-dark(#b3261e,#ff8a80);--sea1:light-dark(#8fcbdc,#1c5a6d);--sea2:light-dark(#0b3f55,#071820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,p{margin:0}h2{font-size:18px;margin-bottom:12px}
+small,.note{color:var(--muted);font-size:14px}
+.bad{color:var(--bad)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#0f2a3a;color:#fff}
+header>div,main{max-width:1160px;margin:auto;padding:18px 20px}
+header>div{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center}
+h1{font-size:26px;line-height:1.15;margin-right:auto}
+.type{display:flex;border:1px solid #7f9cab;border-radius:8px;overflow:hidden}
+.type input{position:absolute;opacity:0}
+.type label{padding:10px 20px;cursor:pointer;font-weight:600}
+.type input:checked+label{background:#fff;color:#0f2a3a}
+.type input:focus-visible+label{outline:3px solid #7fd0e6;outline-offset:-3px}
+main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:32px}
+.f{display:block;margin-bottom:12px}
+.f span{display:flex;justify-content:space-between;font-size:15px;margin-bottom:3px}
+.f i{font-style:normal;color:var(--muted)}
+input[type=number],input[type=text],select{width:100%;height:44px;padding:0 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+input[type=file]{width:100%;font-size:14px}
+fieldset{border:0;padding:0;margin:0 0 22px}legend{font-weight:600;font-size:18px;padding:0;margin-bottom:10px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><div>
+  <h1>Simple float ballast calculator</h1>
+  <div class="type" role="radiogroup" aria-label="Float type">
+    <input type="radio" name="type" id="t-alamo" value="alamo" checked><label for="t-alamo">ALAMO</label>
+    <input type="radio" name="type" id="t-alto" value="alto"><label for="t-alto">ALTO</label>
+  </div>
+</div></header>
+<main>
+<form id="form">
+  <fieldset><legend>1. Weigh the float</legend>
+    <label class="f"><span>Serial number</span><input type="text" id="serial" maxlength="24" autocomplete="off"></label>
+    <label class="f"><span>Dry weight <i>g</i></span><input type="number" id="dry" step="0.1"></label>
+    <label class="f"><span>Wet weight, bladder retracted <i>g</i></span><input type="number" id="wet" step="0.1"></label>
+    <label class="f"><span>Tank temperature <i>&deg;C</i></span><input type="number" id="tt" step="0.001"></label>
+    <label class="f"><span>Tank salinity <i>PSU</i></span><input type="number" id="ts" step="0.001"></label>
+    <p class="note" id="eg"></p>
+  </fieldset>
+  <fieldset><legend>2. Where it will go</legend>
+    <label class="f"><span>Target pressure <i>dbar</i></span><input type="number" id="target" step="10" min="0" value="500"></label>
+    <label class="f"><span>Water</span><select id="water"><option value="subtropical">Example: subtropical</option><option value="tropical">Example: tropical</option><option value="subpolar">Example: subpolar</option><option value="upload" hidden>Your profile</option></select></label>
+    <label class="f"><span>Or use your own profile (CSV)</span><input type="file" id="csv" accept=".csv,.txt"></label>
+    <small>Columns: pressure_dbar or depth_m, temp_C, salinity_psu.</small>
+    <p class="bad" id="csverr" role="alert"></p>
+  </fieldset>
+</form>
+<style>
+#out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);gap:28px;align-content:start}
+#msg{grid-column:1/-1}#msg:empty{display:none}
+.do{background:var(--panel);border-radius:10px;padding:18px 20px;margin-bottom:20px}
+.do b{display:block;font-size:30px;line-height:1.2;color:var(--act)}
+.do p+p{margin-top:12px}
+dl{margin:0}dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:12px 0;border-top:1px solid var(--line)}
+dt{font-weight:600}dd{margin:0;font-size:22px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+dl small{grid-column:1/-1}
+#sea{width:100%;height:auto;display:block;border-radius:10px}
+#sea text{font:600 14px "IBM Plex Sans",system-ui,sans-serif;fill:#fff}
+.foot{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px}
+button{height:44px;padding:0 18px;font:inherit;font-weight:600;border:0;border-radius:6px;background:var(--accent);color:var(--bg);cursor:pointer;margin-top:12px}
+[hidden]{display:none!important}
+@media(max-width:940px){#out{grid-template-columns:minmax(0,1fr)}#sea{max-width:250px;margin:auto}}
+@media print{:root{color-scheme:light!important}fieldset{break-inside:avoid}button,input[type=file],#csvrow{display:none!important}main{grid-template-columns:230px 1fr;gap:20px;padding:10px 0}#out{grid-template-columns:1fr 170px}header{color:#000;background:none}.type input:not(:checked)+label{display:none}*{print-color-adjust:exact}}
+</style>
+<section id="out" aria-live="polite">
+  <p id="msg" class="bad"></p>
+  <div id="res">
+    <div class="do"><h2 id="do-h"></h2><div id="do"></div></div>
+    <dl id="nums"></dl>
+  </div>
+  <svg id="sea" viewBox="0 0 250 440" role="img" aria-label="Where the float settles"></svg>
+  <div class="foot note"><p id="fixed"></p><p id="wnote"></p><button type="button" id="print" hidden>Print or save as PDF</button></div>
+</section>
+</main>
+<script>
+/* Model copied unchanged from float_buoyancy_explorer.html. Change it there first, then copy the block here. */
+//MODEL-START
+/* ---------- seawater density: UNESCO EOS-80 ---------- */
+function rhoW(t){return 999.842594+6.793952e-2*t-9.095290e-3*t*t+1.001685e-4*t*t*t-1.120083e-6*t**4+6.536332e-9*t**5;}
+function rho0(S,t){
+  var A=0.824493-4.0899e-3*t+7.6438e-5*t*t-8.2467e-7*t**3+5.3875e-9*t**4;
+  var B=-5.72466e-3+1.0227e-4*t-1.6546e-6*t*t, C=4.8314e-4;
+  return rhoW(t)+A*S+B*Math.pow(S,1.5)+C*S*S;
+}
+function secantBulk(S,t,p){
+  var Kw=19652.21+148.4206*t-2.327105*t*t+1.360477e-2*t**3-5.155288e-5*t**4;
+  var K0=Kw+S*(54.6746-0.603459*t+1.09987e-2*t*t-6.1670e-5*t**3)+Math.pow(S,1.5)*(7.944e-2+1.6483e-2*t-5.3009e-4*t*t);
+  var Aw=3.239908+1.43713e-3*t+1.16092e-4*t*t-5.77905e-7*t**3;
+  var A=Aw+S*(2.2838e-3-1.0981e-5*t-1.6078e-6*t*t)+1.91075e-4*Math.pow(S,1.5);
+  var Bw=8.50935e-5-6.12293e-6*t+5.2787e-8*t*t;
+  var B=Bw+S*(-9.9348e-7+2.0816e-8*t+9.1697e-10*t*t);
+  return K0+A*p+B*p*p;
+}
+function density(S,T,Pdbar){var p=Pdbar/10;return rho0(S,T)/(1-p/secantBulk(S,T,p));}
+var LAT=30;
+/* Depth from sea pressure: Fofonoff and Millard (1983), eq. 25 (after Saunders and Fofonoff 1976), standard ocean. */
+function pressureToDepth(p){
+  var x=Math.pow(Math.sin(LAT*Math.PI/180),2);
+  var gr=9.780318*(1+(5.2788e-3+2.36e-5*x)*x)+1.092e-6*p;
+  return ((((-1.82e-15*p+2.279e-10)*p-2.2512e-5)*p+9.72659)*p)/gr;
+}
+function depthToPressure(z){
+  var p=z*1.01;
+  for(var i=0;i<30;i++){var f=pressureToDepth(p)-z, d=(pressureToDepth(p+0.01)-pressureToDepth(p))/0.01; p-=f/d;}
+  return p;
+}
+
+/* ---------- profile on a 1 dbar grid ---------- */
+function makeGrid(P,T,S){
+  var pmax=Math.floor(P[P.length-1]), n=pmax+1;
+  var g={n:n,P:new Float64Array(n),T:new Float64Array(n),S:new Float64Array(n),rho:new Float64Array(n)};
+  var j=0;
+  for(var i=0;i<n;i++){
+    while(j<P.length-2&&P[j+1]<i)j++;
+    var f=(i-P[j])/(P[j+1]-P[j]); f=Math.min(1,Math.max(0,f));
+    g.P[i]=i; g.T[i]=T[j]+f*(T[j+1]-T[j]); g.S[i]=S[j]+f*(S[j+1]-S[j]);
+    g.rho[i]=density(g.S[i],g.T[i],i);
+  }
+  return g;
+}
+function exampleProfile(kind){
+  var P=[],T=[],S=[];
+  for(var p=0;p<=6000;p+=5){
+    var t,s;
+    var d=1-Math.exp(-Math.max(p-1500,0)/1500);   /* deep-ocean cooling and freshening below 1500 dbar */
+    if(kind==="tropical"){t=3.8+23.5*Math.exp(-p/260)+1.2*Math.exp(-p/1400)-2.2*d; s=35.6+0.9*Math.exp(-p/120)-0.55*Math.exp(-Math.pow((p-700)/260,2))-0.7*d;}
+    else if(kind==="subpolar"){t=3.2+7.5*Math.exp(-p/380)-1.7*d; s=34.1+0.35*(1-Math.exp(-p/350))+0.25*d;}
+    else {t=4.5+21*Math.exp(-p/350)+1.5*Math.exp(-p/1500)-2.5*d; s=35.4+0.8*Math.exp(-p/150)-0.4*Math.exp(-Math.pow((p-800)/300,2))-0.5*d;}
+    P.push(p);T.push(t);S.push(s);
+  }
+  return {P:P,T:T,S:S};
+}
+
+/* ---------- float ---------- */
+/* fl: {m (kg), V0 (m3), Vb (m3), Tref, kh (/dbar), ah (/K)}. Returns hull net buoyancy (kg) on the grid, oil excluded. */
+function hullNet(fl,g){
+  var out=new Float64Array(g.n);
+  for(var i=0;i<g.n;i++){
+    var V=fl.V0*(1-fl.kh*g.P[i])*(1+fl.ah*(g.T[i]-fl.Tref));
+    out[i]=g.rho[i]*V-fl.m+(fl.off||0);   /* off: learned offset, kg, zero in the standard model */
+    if(fl.Vf>0)out[i]+=g.rho[i]*fl.Vf*(1-fl.kf*g.P[i])-fl.mf;   /* syntactic foam: own volume, own mass */
+  }
+  return out;
+}
+/* Equilibrium pressure for oil (mL): 0 = surface, null = deeper than the profile. */
+function equilibrium(hn,g,oilMl){
+  var o=oilMl*1e-6;
+  if(hn[0]+g.rho[0]*o>=0)return 0;
+  var prev=hn[0]+g.rho[0]*o;
+  for(var i=1;i<g.n;i++){
+    var b=hn[i]+g.rho[i]*o;
+    if(prev<0&&b>=0)return g.P[i-1]+(-prev)/(b-prev);
+    prev=b;
+  }
+  return null;
+}
+function analyse(fl,g,targetP,diamM){
+  var hn=hullNet(fl,g), r0=g.rho[0];
+  var tIdx=Math.min(g.n-1,Math.max(0,Math.round(targetP)));
+  var Bt=hn[tIdx];
+  var res={hn:hn};
+  res.foamLiftG=fl.Vf>0?(r0*fl.Vf-fl.mf)*1000:0;
+  res.reserveG=(hn[0]+r0*fl.Vb)*1000;
+  res.reserveMl=(hn[0]+r0*fl.Vb)/r0*1e6;
+  res.freeboardCm=diamM>0?(hn[0]+r0*fl.Vb)/(r0*Math.PI*diamM*diamM/4)*100:null;
+  res.oilSurface=-hn[0]/r0*1e6;
+  res.maxDepthP=equilibrium(hn,g,0);
+  res.netTargetG=Bt*1000;
+  res.oilTarget=-Bt/g.rho[tIdx]*1e6;
+  res.rhoTarget=g.rho[tIdx];
+  return res;
+}
+//MODEL-END
+{
+  function parseCSV(text){
+    var lines=text.trim().split(/\r?\n/); if(lines.length<3)throw new Error("The file needs a header row and at least two data rows.");
+    var h=lines[0].split(",").map(function(s){return s.trim().toLowerCase();});
+    function ix(names){for(var i=0;i<names.length;i++){var k=h.indexOf(names[i]);if(k>=0)return k;}return -1;}
+    var ip=ix(["pressure_dbar","pressure","p","pres"]), iz=ix(["depth_m","depth","z"]),
+        it=ix(["temp_c","temperature","temp","t"]), is=ix(["salinity_psu","salinity","sal","s"]);
+    if(it<0||is<0||(ip<0&&iz<0))throw new Error("Columns needed: pressure_dbar or depth_m, temp_C, salinity_psu.");
+    var rows=[];
+    for(var i=1;i<lines.length;i++){
+      var c=lines[i].split(",").map(parseFloat);
+      var p=ip>=0?c[ip]:depthToPressure(c[iz]);
+      if(isFinite(p)&&isFinite(c[it])&&isFinite(c[is]))rows.push([p,c[it],c[is]]);
+    }
+    rows.sort(function(a,b){return a[0]-b[0];});
+    rows=rows.filter(function(r,i){return i===0||r[0]>rows[i-1][0];});   /* drop repeated pressures */
+    if(rows.length<2)throw new Error("Fewer than two usable rows.");
+    return {P:rows.map(function(r){return r[0];}),T:rows.map(function(r){return r[1];}),S:rows.map(function(r){return r[2];})};
+  }
+
+  const $=id=>document.getElementById(id), n=id=>parseFloat($(id).value);
+  const TYPES={
+    alamo:{name:"ALAMO",Vb:390,kh:3.3,ah:8.74,v:{serial:"9291",dry:"8508.1",wet:"145",tt:"25.272",ts:"28.127"},eg:"Filled in with float 9291 as an example. Type over it."},
+    alto:{name:"ALTO",Vb:700,kh:2.42,ah:8.74,v:{serial:"",dry:"",wet:"",tt:"",ts:""},eg:"Enter your float's own weighing."}
+  };
+  const FOAM={dens:390,kf:6.6e-6,service:2040}, F=["serial","dry","wet","tt","ts"];
+  let type="alamo", up=null, grid=null;
+  const f=(x,d)=>x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+  const ex=k=>{const e=exampleProfile(k);return makeGrid(e.P,e.T,e.S);};
+  const depth=(p,g)=>p===null?"Deeper than "+f(g.n-1,0)+" dbar":p===0?"Stays at the surface":f(p,0)+" dbar";
+
+  function fill(){F.forEach(k=>$(k).value=TYPES[type].v[k]);$("eg").textContent=TYPES[type].eg;}
+  function fail(t){$("msg").textContent=t;$("res").hidden=true;$("sea").style.display="none";$("print").disabled=true;}
+
+  function draw(){
+    const t=TYPES[type], dry=n("dry"), wet=n("wet"), T=n("tt"), S=n("ts"), P=n("target");
+    $("fixed").textContent=t.name+" values used: "+t.Vb+" mL bladder, hull compressibility "+t.kh+"\u00d710\u207b\u2076 per dbar, thermal expansion "+t.ah+"\u00d710\u207b\u2075 per \u00b0C. Still-water estimate, not yet checked against real dives.";
+    $("wnote").textContent=$("water").value==="upload"?"Water: "+up.name+".":"This is made-up example water. Upload a measured profile before ballasting a real float.";
+    if([dry,wet,T,S].some(x=>!isFinite(x)))return fail("Enter the dry weight, wet weight, tank temperature and tank salinity to see results.");
+    if(dry<=0||wet>=dry)return fail("The wet weight must be less than the dry weight. Check the two readings.");
+    if(T<-2||T>40||S<0||S>42)return fail("Check the tank water: temperature should be \u22122 to 40 \u00b0C and salinity 0 to 42 PSU.");
+    if(!isFinite(P)||P<0||P>grid.n-1)return fail("The target must be between 0 and "+f(grid.n-1,0)+" dbar, the depth of this water profile.");
+    $("msg").textContent="";$("res").hidden=false;$("sea").style.display="";$("print").disabled=false;
+    const V=(dry-wet)/density(S,T,0)*1000;
+    const fl={m:dry/1000,V0:V*1e-6,Vb:t.Vb*1e-6,Tref:T,kh:t.kh*1e-6,ah:t.ah*1e-5,Vf:0,kf:FOAM.kf,mf:0};
+    const a=analyse(fl,grid,P,0), i=Math.min(grid.n-1,Math.round(P)), net=a.netTargetG;
+    const at=dg=>equilibrium(hullNet({...fl,m:fl.m+dg/1000},grid),grid,0);
+    $("do-h").textContent="To balance at "+f(P,0)+" dbar with the bladder retracted";
+    if(Math.abs(net)<0.05)$("do").innerHTML="<b>No change needed</b>";
+    else if(net>0)$("do").innerHTML="<p><b>Add "+f(net,1)+" g</b>of ballast inside the hull</p>";
+    else{
+      const foam=-net/1000/(grid.rho[i]*(1-FOAM.kf*i)-FOAM.dens)*1e6;
+      $("do").innerHTML="<p><b>Remove "+f(-net,1)+" g</b>of ballast from inside the hull</p><p><b>or add "+f(foam,0)+" mL</b>of BZ-24 foam ("+f(foam*FOAM.dens/1000,0)+" g)</p>"+(P>FOAM.service?"<p class=bad>This is deeper than the foam's "+f(FOAM.service,0)+" dbar rating.</p>":"");
+    }
+    /* spread for a float balanced at the target with a 1 g error either way */
+    if(P>0)$("do").innerHTML+="<p class=note>Weigh carefully. After balancing, 1 g too light settles at: "+depth(at(net-1),grid).toLowerCase()+". 1 g too heavy: "+depth(at(net+1),grid).toLowerCase()+".</p>";
+    const rows=[
+      ["Settles at, bladder retracted",depth(a.maxDepthP,grid),"As weighed, before any change."],
+      ["Surface reserve, bladder full",f(a.reserveG,0)+" g",a.reserveG<=0?"The float cannot stay at the surface.":"Lift left over at the surface."],
+      ["Oil to hold "+f(P,0)+" dbar",a.oilTarget<-0.05?"None":f(Math.max(0,a.oilTarget),1)+" mL",a.oilTarget<-0.05?"The float is too light to stay this deep.":a.oilTarget>t.Vb?"More than the bladder holds ("+t.Vb+" mL).":"Out of "+t.Vb+" mL, as weighed."],
+      ["Float volume",f(V,1)+" mL","Bladder retracted, at the tank temperature."]
+    ];
+    $("nums").innerHTML=rows.map(r=>"<div><dt>"+r[0]+"</dt><dd>"+r[1]+"</dd><small>"+r[2]+"</small></div>").join("");
+    sea(a.maxDepthP,P);
+  }
+
+  function sea(p,target){
+    const top=46,h=374, want=Math.max(p||0,target,400)*1.25, step=[100,250,500,1000,2000].find(s=>want/s<=5)||2000, max=Math.ceil(want/step)*step;
+    const y=v=>top+Math.min(1,v/max)*h, fy=p===null?top+h-30:p===0?top+4:y(p), ty=y(target);
+    let s='<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sea1)"/><stop offset="1" style="stop-color:var(--sea2)"/></linearGradient></defs>'+
+      '<rect width="250" height="440" style="fill:var(--panel)"/><rect y="'+top+'" width="250" height="'+(440-top)+'" fill="url(#w)"/><text x="10" y="28" style="fill:var(--ink)">Pressure, dbar</text>';
+    for(let v=step;v<max;v+=step)if(Math.abs(y(v)-ty)>14)s+='<path d="M0 '+y(v)+'h12" stroke="#fff"/><text x="17" y="'+(y(v)+5)+'" style="font-weight:400">'+f(v,0)+'</text>';
+    s+='<path d="M0 '+ty+'H250" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><text x="10" y="'+(ty-7)+'">Target '+f(target,0)+'</text>';
+    s+='<g transform="translate(190 '+fy+')"><path d="M0 -26v-14" stroke="#fff" stroke-width="2"/><rect x="-9" y="-26" width="18" height="52" rx="8" fill="#ffc53d" stroke="#5a3d00" stroke-width="1.5"/><path d="M-9 -12h18M-9 14h18" stroke="#5a3d00" stroke-width="1.5"/></g>';
+    s+='<text x="190" y="'+(fy>top+h-60?fy-48:fy+44)+'" text-anchor="middle">'+(p===null?"Keeps sinking":p===0?"At surface":f(p,0))+'</text>';
+    $("sea").innerHTML=s;
+  }
+
+  function water(){
+    let w=$("water").value;
+    if(w==="upload"&&!up)w=$("water").value="subtropical";
+    grid=w==="upload"?up.grid:ex(w);draw();
+  }
+  document.querySelectorAll('input[name=type]').forEach(r=>r.addEventListener("change",()=>{
+    if(!r.checked||r.value===type)return;
+    F.forEach(k=>TYPES[type].v[k]=$(k).value);type=r.value;fill();draw();
+  }));
+  $("form").addEventListener("submit",e=>e.preventDefault());
+  F.concat("target").forEach(k=>$(k).addEventListener("input",draw));
+  $("water").addEventListener("change",water);
+  $("csv").addEventListener("change",async()=>{
+    const file=$("csv").files[0]; if(!file)return;
+    try{
+      const d=parseCSV(await file.text()), g=makeGrid(d.P,d.T,d.S);
+      if(g.n<2)throw new Error("The profile is too shallow.");
+      up={name:file.name,grid:g};
+      const o=$("water").querySelector("[value=upload]");o.hidden=false;o.textContent=file.name;
+      $("water").value="upload";$("csverr").textContent="";water();
+    }catch(e){$("csverr").textContent=e.message+" Still using the previous water.";}
+  });
+  if(self===top){$("print").hidden=false;$("print").addEventListener("click",()=>{
+    const old=document.title, sn=$("serial").value.trim().replace(/[^\w.-]+/g,"_");
+    document.title="Ballast "+TYPES[type].name+(sn?" "+sn:"");print();document.title=old;});}
+  fill();water();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

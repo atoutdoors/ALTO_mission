@@ -10,6 +10,7 @@ plus the oil needed to hover at the surface or hold a target pressure, and the e
 ## Files
 
 - [`float_buoyancy_explorer.html`](float_buoyancy_explorer.html): one self-contained page. It has an ALAMO/ALTO switch, a what-if panel for added mass, added volume and BZ-24 syntactic foam, Plotly charts, and, at the bottom, the full method and sources (every equation, a worked example, where each input came from, where sources disagree, checks and references). Open it in a browser. It loads Plotly from a CDN, so unlike the mission simulator it needs an internet connection. Bladder size, hull compressibility, thermal expansion and diameter are fixed for each float type.
+- [`float_buoyancy_simple.html`](float_buoyancy_simple.html): a short version of the page for ballasting one float. Enter the tank weighing and target, and it gives the weight or foam change. Same model block as the explorer (copy it across if the model changes). Works offline.
 - [`float_buoyancy.py`](float_buoyancy.py): the same model from the command line (needs numpy and matplotlib; uses `gsw` if installed, otherwise a built-in EOS-80).
 - [`example_profile.csv`](example_profile.csv): a synthetic profile for trying the tools. It is not a measurement.
 
