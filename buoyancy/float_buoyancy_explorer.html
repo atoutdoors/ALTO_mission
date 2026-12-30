@@ -221,6 +221,18 @@ th.m,td.m{color:var(--mod)}
       <p class="notes" style="margin-top:8px">Negative mass or volume removes it. Added volume follows the hull's compressibility and thermal expansion. Foam adds its own volume and mass and compresses with the BZ-24 modulus. Orange shows the modified float against the teal baseline.</p>
     </section>
 
+    <section class="card mod" id="volcalc">
+      <h2>Volume from dry and wet weight</h2>
+      <div class="fld"><label for="vc-dry">Dry weight, in air</label><span class="inp"><input id="vc-dry" type="number" step="0.1"><i>g</i></span></div>
+      <div class="fld"><label for="vc-wet">Wet weight, in the tank</label><span class="inp"><input id="vc-wet" type="number" step="0.1"><i>g</i></span><small>Apparent weight hanging fully submerged, bladder fully retracted, no trapped air. Enter a negative number if the float pulls up on the scale.</small></div>
+      <div class="fld"><label for="vc-t">Tank temperature</label><span class="inp"><input id="vc-t" type="number" step="0.001"><i>&deg;C</i></span></div>
+      <div class="fld"><label for="vc-s">Tank salinity</label><span class="inp"><input id="vc-s" type="number" step="0.001"><i>PSU</i></span></div>
+      <div class="fld"><label for="vc-r">Tank density, if measured</label><span class="inp"><input id="vc-r" type="number" step="0.01" placeholder="from T and S"><i>kg/m&sup3;</i></span><small>Optional. Overrides the density worked out from temperature and salinity.</small></div>
+      <label class="chk"><input id="vc-air" type="checkbox"> Correct the dry weight for air buoyancy</label>
+      <div id="vc-out" class="fcout" role="status"></div>
+      <div class="btns"><button type="button" id="vc-apply">Use as this float's mass, volume and reference temperature</button></div>
+    </section>
+
     <section class="card mod" id="foamcalc">
       <h2>Foam for neutral buoyancy at depth</h2>
       <div class="fld"><label for="fc-depth">Pressure</label><span class="inp"><input id="fc-depth" type="number" step="10" min="0"><i>dbar</i></span><small>Float held with the bladder fully retracted. Uses the added mass and volume set above, and the water uptake option.</small></div>
@@ -429,6 +441,7 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
 <section id="ms-checks">
   <h2>Checks that were run</h2>
   <ul>
+    <li><b>Volume from weighing.</b> The tank calculator uses V = (dry weight &minus; wet weight) / tank water density, the same method as the #9291 ballast note. For #9291 (8508.1 g dry, 145 g wet, 25.272 &deg;C, 28.127 PSU) it gives 8214.6 mL, matching the note's 8215 cc. The optional air-buoyancy correction adds about 8.6 g to the mass and 8.4 mL to the volume on that float. It is off by default so the numbers match the note.</li>
     <li><b>Random test against independent code.</b> 300 random floats (7 to 28 kg, 7 to 30 L, hull compressibility 2 to 4e-6 per dbar, 0 to 30 L of foam, three profiles) were run through the page's model and through a separate numpy and seawater-package calculation. Surface reserve agreed to 0.13 g, net buoyancy at 500 dbar to 0.03 g and the equilibrium depth to 0.14 dbar. The small differences come from the temperature scale (IPTS-68 vs ITS-90) used by the seawater package. In 91 of the 300 cases the float never stopped within 6000 dbar, and both calculations agreed on that.</li>
     <li><b>Density.</b> The implementation gives 1027.67547 and 1023.34306 kg/m&sup3; at 0 dbar for S = 35 and T = 5 and 25 &deg;C, and 1069.48914 and 1062.53817 kg/m&sup3; at 10,000 dbar. These match the UNESCO check values as I recall them from Fofonoff and Millard (1983). I did not retrieve that document in this session, so please confirm against it if the exact numbers matter.</li>
     <li><b>Two implementations.</b> Without foam, the Python script and the web page agree on the #9291 example: 301.04 g reserve, 95.9 mL to hover, 75.3 mL to hold 500 dbar, and a 1188.8 dbar equilibrium at the 8440 g target mass.</li>
@@ -951,6 +964,36 @@ function analyse(fl,g,targetP,diamM){
     
     $("dm-n").value=d;$("dm").value=d;render();
   });
+
+  /* ---- volume from dry and wet weight (tank weighing) ---- */
+  var vcRes=null;
+  function volCalc(){
+    var out=$("vc-out"), M=parseFloat($("vc-dry").value), W=parseFloat($("vc-wet").value),
+        T=parseFloat($("vc-t").value), S=parseFloat($("vc-s").value), R=parseFloat($("vc-r").value);
+    vcRes=null;
+    if(!isFinite(M)||!isFinite(W)||!(isFinite(R)||(isFinite(T)&&isFinite(S)))){out.innerHTML="Enter the dry weight, the wet weight, and the tank temperature and salinity (or density).";return;}
+    var rho=isFinite(R)&&R>0?R:density(S,T,0), Tt=isFinite(T)?T:NaN;
+    var m=M, V=(M-W)/rho*1000;   /* g and kg/m3 give litres*1000 = mL */
+    if($("vc-air").checked){
+      for(var i=0;i<5;i++){m=M*(1-1.2/8000)/(1-1.2/(m/V*1000));V=(m-W)/rho*1000;}
+    }
+    if(!(V>0)){out.innerHTML="The wet weight must be less than the dry weight. Check the two readings.";return;}
+    vcRes={m:m,V:V,T:Tt,rho:rho};
+    var eScale=Math.SQRT2*1/rho*1000, eRho=V*0.1/rho;
+    out.innerHTML='<table><tr><td>Tank density</td><td>'+rho.toFixed(2)+' kg/m&sup3;</td></tr>'+
+      '<tr><td>Mass</td><td>'+m.toFixed(1)+' g</td></tr>'+
+      '<tr><td><b>Volume, bladder retracted</b></td><td><b>'+V.toFixed(1)+' mL</b></td></tr>'+
+      '<tr><td>Sensitivity</td><td>A 1 g error in each weighing moves the volume by about '+eScale.toFixed(1)+' mL. A 0.1 kg/m&sup3; density error moves it by about '+eRho.toFixed(1)+' mL.</td></tr></table>';
+  }
+  ["vc-dry","vc-wet","vc-t","vc-s","vc-r"].forEach(function(id){$(id).addEventListener("input",volCalc);});
+  $("vc-air").addEventListener("change",volCalc);
+  $("vc-apply").addEventListener("click",function(){
+    volCalc(); if(!vcRes)return;
+    $("mass").value=Math.round(vcRes.m*10)/10; $("vol").value=Math.round(vcRes.V*10)/10;
+    if(isFinite(vcRes.T))$("tref").value=vcRes.T;
+    render();
+  });
+  volCalc();
   $("fc-depth").addEventListener("input",schedule);
   $("fc-apply").addEventListener("click",function(){
     if(calc===null)return; var v=Math.round(calc*10)/10;
