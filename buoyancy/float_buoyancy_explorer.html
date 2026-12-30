@@ -83,6 +83,7 @@ h1,h2,h3{text-wrap:balance;margin:0}
     <p>Surface reserve, equilibrium depth and ballast effects for ALAMO and ALTO floats.</p>
   </div>
   <div class="top-r">
+    <label class="serial" for="fid"><span>Serial number</span><input id="fid" type="text" placeholder="e.g. 9291" autocomplete="off" maxlength="24"></label>
     <div class="switch" role="radiogroup" aria-label="Float type">
     <input type="radio" name="ftype" id="type-alamo" value="alamo" checked>
     <input type="radio" name="ftype" id="type-alto" value="alto">
@@ -181,7 +182,6 @@ th.m,td.m{color:var(--mod)}
   <aside class="side">
     <section class="card">
       <h2>Float</h2>
-      <div class="fld"><label for="fid">Float ID</label><span class="inp"><input id="fid" type="text" placeholder="e.g. 9291" autocomplete="off"></span><small>Only used on the printed ballast sheet.</small></div>
       <div class="fld"><label for="mass">Mass in air</label><span class="inp"><input id="mass" type="number" step="0.1"><i>g</i></span></div>
       <div class="fld"><label for="vol">Volume, bladder retracted</label><span class="inp"><input id="vol" type="number" step="0.1"><i>mL</i></span><small>Measured at the reference temperature, 0 dbar.</small></div>
       <div class="fld"><label for="tref">Reference temperature</label><span class="inp"><input id="tref" type="number" step="0.001"><i>&deg;C</i></span></div>
@@ -513,6 +513,10 @@ body{font-size:14px;-webkit-font-smoothing:antialiased}
 .top h1{font-size:22px;font-weight:600;letter-spacing:-.015em;color:#fff}
 .top p{color:#b9c9d3;font-size:13px;margin:4px 0 0}
 .top-r{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.serial{display:flex;flex-direction:column;gap:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#d7e6ee}
+.serial input{font:600 15px var(--font-mono);letter-spacing:0;text-transform:none;width:150px;padding:6px 10px;border-radius:5px;border:1px solid rgba(215,230,238,.45);background:rgba(255,255,255,.08);color:#fff}
+.serial input::placeholder{color:rgba(215,230,238,.5);font-weight:400}
+.serial input:focus{outline:2px solid #7fd0e6;outline-offset:1px}
 .toplink{color:#d7e6ee;font-size:13px;text-decoration:none;border-bottom:1px solid rgba(215,230,238,.4);padding-bottom:1px}
 .toplink:hover{color:#fff;border-color:#fff}
 .top .switch{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.28);width:210px;height:36px}
