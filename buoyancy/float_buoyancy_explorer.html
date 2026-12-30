@@ -1015,6 +1015,7 @@ function analyse(fl,g,targetP,diamM){
     var changed=(dm!==0||dv!==0||fm>0);
     function row(l,a,b,u){return '<tr><td>'+l+'</td><td class="n">'+a+'</td>'+(changed?'<td class="n">'+b+'</td>':'')+'<td>'+(u||"")+'</td></tr>';}
     var h='<h1>Ballast sheet: '+typ+(id?' #'+esc(id):'')+'</h1>';
+    h+='<div class="box"><b>Serial number:</b> '+(id?'<span style="font-size:13pt;font-weight:700">'+esc(id)+'</span>':'______________________')+' &nbsp;&nbsp; <b>Type:</b> '+typ+'</div>';
     h+='<div class="meta">Printed '+new Date().toLocaleString()+' &middot; Float buoyancy explorer, EOS-80 seawater, profile: '+esc(prof)+'</div>';
 
     h+='<h2>Float as entered</h2><table><tr><th>Quantity</th><th class="n">Value</th><th>Note</th></tr>';
@@ -1075,8 +1076,10 @@ function analyse(fl,g,targetP,diamM){
   function printSheet(){
     if(!grid)return;
     try{volCalc();buildSheet();}catch(e){$("warn").textContent="Could not build the ballast sheet: "+e.message;return;}
+    var oldTitle=document.title, sid=$("fid").value.trim().replace(/[^\w.-]+/g,"_");
+    document.title="Ballast sheet "+(ftype==="alto"?"ALTO":"ALAMO")+(sid?" "+sid:"");   /* suggested file name when saving as PDF */
     document.body.classList.add("pb");
-    var done=function(){document.body.classList.remove("pb");window.removeEventListener("afterprint",done);};
+    var done=function(){document.title=oldTitle;document.body.classList.remove("pb");window.removeEventListener("afterprint",done);};
     window.addEventListener("afterprint",done);
     window.print();
   }
