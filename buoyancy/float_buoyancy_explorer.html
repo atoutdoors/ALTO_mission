@@ -11,8 +11,8 @@
 <style>
 /* Layout idea: instrument-panel sidebar of inputs on the left, live readouts and four charts on the right. */
 :root{
-  --bg:#f2f5f6; --panel:#ffffff; --ink:#13232b; --muted:#5a6a72; --line:#d3dce0;
-  --accent:#0a7587; --mod:#c4511a; --good:#23724a; --bad:#b3261e; --warn:#9a5b00; --grid:rgba(19,35,43,.10);
+  --bg:#f4f6f8; --panel:#ffffff; --ink:#0f1b24; --muted:#59676f; --line:#dce2e7;
+  --accent:#0b6580; --mod:#c2410c; --good:#23724a; --bad:#b3261e; --warn:#9a5b00; --grid:rgba(15,27,36,.09);
   --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   color-scheme:light;
@@ -77,16 +77,20 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .switch input:focus-visible ~ .knob{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 <header class="top">
-  <div>
-    <h1>Float buoyancy explorer</h1>
-    <p>Reserve buoyancy at the surface, equilibrium depth with the bladder retracted, and what ballast changes do. <a href="#method-sources" style="color:var(--accent)">Method and sources</a></p>
+  <div class="brand">
+    <div class="eyebrow">Static buoyancy model &middot; EOS-80 seawater</div>
+    <h1>Profiling float buoyancy</h1>
+    <p>Surface reserve, equilibrium depth and ballast effects for ALAMO and ALTO floats.</p>
   </div>
-  <div class="switch" role="radiogroup" aria-label="Float type">
+  <div class="top-r">
+    <div class="switch" role="radiogroup" aria-label="Float type">
     <input type="radio" name="ftype" id="type-alamo" value="alamo" checked>
     <input type="radio" name="ftype" id="type-alto" value="alto">
     <span class="knob"></span>
     <label for="type-alamo">ALAMO</label>
     <label for="type-alto">ALTO</label>
+  </div>
+    <a class="toplink" href="#method-sources">Method and sources</a>
   </div>
 </header>
 
@@ -149,27 +153,27 @@ th.m,td.m{color:var(--mod)}
   <aside class="side">
     <section class="card">
       <h2>Float</h2>
-      <div class="fld"><label for="mass">Mass in air (g)</label><input id="mass" type="number" step="0.1"></div>
-      <div class="fld"><label for="vol">Volume, bladder retracted (mL)</label><input id="vol" type="number" step="0.1"><small>Measured at the reference temperature, 0 dbar.</small></div>
-      <div class="fld"><label for="tref">Reference temperature (&deg;C)</label><input id="tref" type="number" step="0.001"></div>
+      <div class="fld"><label for="mass">Mass in air</label><span class="inp"><input id="mass" type="number" step="0.1"><i>g</i></span></div>
+      <div class="fld"><label for="vol">Volume, bladder retracted</label><span class="inp"><input id="vol" type="number" step="0.1"><i>mL</i></span><small>Measured at the reference temperature, 0 dbar.</small></div>
+      <div class="fld"><label for="tref">Reference temperature</label><span class="inp"><input id="tref" type="number" step="0.001"><i>&deg;C</i></span></div>
       <h2 style="margin-top:14px">Fixed for this float type</h2>
-      <div class="fld"><label for="bladder">Bladder volume, full (mL)</label><input id="bladder" type="number" readonly tabindex="-1" class="fixed"></div>
-      <div class="fld"><label for="khull">Hull compressibility (10<sup>-6</sup>/dbar)</label><input id="khull" type="number" readonly tabindex="-1" class="fixed"><small>Seawater is about 4.4. A hull stiffer than that holds depth.</small></div>
-      <div class="fld"><label for="ahull">Hull thermal expansion (10<sup>-5</sup>/K)</label><input id="ahull" type="number" readonly tabindex="-1" class="fixed"></div>
-      <div class="fld"><label for="diam">Waterline diameter (mm)</label><input id="diam" type="number" readonly tabindex="-1" class="fixed" placeholder="n/a"><small>Used only for the freeboard estimate. No ALTO diameter is on file, so none is shown.</small></div>
+      <div class="fld"><label for="bladder">Bladder volume, full</label><span class="inp"><input id="bladder" type="number" readonly tabindex="-1" class="fixed"><i>mL</i></span></div>
+      <div class="fld"><label for="khull">Hull compressibility</label><span class="inp"><input id="khull" type="number" readonly tabindex="-1" class="fixed"><i>10<sup>-6</sup>/dbar</i></span><small>Seawater is about 4.4. A hull stiffer than that holds depth.</small></div>
+      <div class="fld"><label for="ahull">Hull thermal expansion</label><span class="inp"><input id="ahull" type="number" readonly tabindex="-1" class="fixed"><i>10<sup>-5</sup>/K</i></span></div>
+      <div class="fld"><label for="diam">Waterline diameter</label><span class="inp"><input id="diam" type="number" readonly tabindex="-1" class="fixed" placeholder="n/a"><i>mm</i></span><small>Used only for the freeboard estimate. No ALTO diameter is on file, so none is shown.</small></div>
     </section>
 
     <section class="card">
       <h2>Water column</h2>
       <div class="fld"><label for="prof">Profile</label>
         <select id="prof">
-          <option value="subtropical">Subtropical (example)</option>
-          <option value="tropical">Tropical (example)</option>
-          <option value="subpolar">Subpolar (example)</option>
+          <option value="subtropical">Subtropical</option>
+          <option value="tropical">Tropical</option>
+          <option value="subpolar">Subpolar</option>
           <option value="upload" hidden>Uploaded CSV</option>
         </select></div>
-      <div class="fld"><label for="csv">Upload CSV</label><input id="csv" type="file" accept=".csv,text/csv"><small>Columns: pressure_dbar or depth_m, temp_C, salinity_psu.</small></div>
-      <div class="fld"><label for="target">Target pressure (dbar)</label><input id="target" type="number" step="5"></div>
+      <div class="fld"><label for="csv">Upload CSV</label><input id="csv" type="file" accept=".csv,text/csv"><small>Columns: pressure_dbar or depth_m, temp_C, salinity_psu. The three built-in profiles are synthetic.</small></div>
+      <div class="fld"><label for="target">Target pressure</label><span class="inp"><input id="target" type="number" step="5"><i>dbar</i></span></div>
       <div id="warn" role="status"></div>
     </section>
 
@@ -178,7 +182,7 @@ th.m,td.m{color:var(--mod)}
       <div class="row2">
         <div class="lab">Oil <span id="oil-out"></span></div>
         <input id="oil" type="range" min="0" max="390" step="0.1">
-        <input id="oil-n" type="number" step="0.1" aria-label="Oil in bladder (mL)">
+        <span class="inp"><input id="oil-n" type="number" step="0.1" aria-label="Oil in bladder (mL)"><i>mL</i></span>
       </div>
       <div class="btns"><button type="button" id="oil-target">Set to hold target</button><button type="button" id="oil-surface">Set to hover at surface</button></div>
     </section>
@@ -186,19 +190,19 @@ th.m,td.m{color:var(--mod)}
     <section class="card mod">
       <h2>What if: add mass or volume</h2>
       <div class="row2">
-        <div class="lab">Added mass (g) <span id="dm-out"></span></div>
+        <div class="lab">Added mass <span id="dm-out"></span></div>
         <input id="dm" type="range" min="-300" max="300" step="1">
-        <input id="dm-n" type="number" step="1" aria-label="Added mass (g)">
+        <span class="inp"><input id="dm-n" type="number" step="1" aria-label="Added mass (g)"><i>g</i></span>
       </div>
       <div class="row2">
-        <div class="lab">Added volume (mL) <span id="dv-out"></span></div>
+        <div class="lab">Added volume <span id="dv-out"></span></div>
         <input id="dv" type="range" min="-300" max="300" step="1">
-        <input id="dv-n" type="number" step="1" aria-label="Added volume (mL)">
+        <span class="inp"><input id="dv-n" type="number" step="1" aria-label="Added volume (mL)"><i>mL</i></span>
       </div>
       <div class="row2">
-        <div class="lab">BZ-24 syntactic foam (mL) <span id="fm-out"></span></div>
+        <div class="lab">BZ-24 syntactic foam <span id="fm-out"></span></div>
         <input id="fm" type="range" min="0" max="500" step="1">
-        <input id="fm-n" type="number" step="1" min="0" aria-label="BZ-24 syntactic foam (mL)">
+        <span class="inp"><input id="fm-n" type="number" step="1" min="0" aria-label="BZ-24 syntactic foam (mL)"><i>mL</i></span>
       </div>
       <div class="chk"><input id="fm-wet" type="checkbox"><label for="fm-wet">Assume worst-case water uptake (1% of foam mass)</label></div>
       <p class="notes" id="fm-info" style="margin:0 0 8px"></p>
@@ -220,10 +224,10 @@ th.m,td.m{color:var(--mod)}
     </section>
 
     <div class="charts">
-      <div class="chart"><div id="p-ts" class="plot"></div></div>
-      <div class="chart"><div id="p-net" class="plot"></div></div>
-      <div class="chart"><div id="p-eq" class="plot"></div></div>
-      <div class="chart"><div id="p-res" class="plot"></div></div>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 1</span>Water column</figcaption><div id="p-ts" class="plot"></div><p class="fig-c">Temperature and salinity against pressure. The dotted line marks the target pressure.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 2</span>Net buoyancy against depth</figcaption><div id="p-net" class="plot"></div><p class="fig-c">Positive values rise. Thin lines: bladder empty. Thick lines: current oil. Dashed lines: modified float.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 3</span>Equilibrium depth against oil</figcaption><div id="p-eq" class="plot"></div><p class="fig-c">Where the float stops sinking for each oil volume. 0 is the surface. Markers show the current oil.</p></figure>
+      <figure class="chart"><figcaption class="fig-h"><span class="fig-n">Fig. 4</span>Surface net buoyancy against oil</figcaption><div id="p-res" class="plot"></div><p class="fig-c">Net buoyancy at the surface. The zero crossing is the oil needed to hover.</p></figure>
     </div>
 
     <section class="notes">
@@ -447,6 +451,71 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
 
 </div>
 
+
+<style id="pro">
+/* Professional pass: restrained instrument look. Header band, ruled cards, unit-suffixed fields, numbered figures. */
+body{font-size:14px;-webkit-font-smoothing:antialiased}
+.top{background:#0f2a3a;color:#fff;border-bottom:0;padding:18px 24px;gap:14px 32px}
+.top .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8fb4c4;margin-bottom:4px}
+.top h1{font-size:22px;font-weight:600;letter-spacing:-.015em;color:#fff}
+.top p{color:#b9c9d3;font-size:13px;margin:4px 0 0}
+.top-r{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.toplink{color:#d7e6ee;font-size:13px;text-decoration:none;border-bottom:1px solid rgba(215,230,238,.4);padding-bottom:1px}
+.toplink:hover{color:#fff;border-color:#fff}
+.top .switch{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.28);width:210px;height:36px}
+.top .switch label{color:#b9c9d3;font-size:12.5px;letter-spacing:.08em}
+.top .switch .knob{background:#1d86a3}
+.top .switch input:focus-visible ~ .knob{outline-color:#fff}
+.wrap{padding:20px 24px 28px;gap:20px}
+.card{border-radius:6px;padding:16px;box-shadow:0 1px 0 rgba(15,27,36,.03)}
+.card h2{font-size:11px;letter-spacing:.1em;color:var(--ink);padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.card.mod{border-color:var(--line);border-top:3px solid var(--mod)}
+.card.mod h2{color:var(--mod)}
+.card:not(.mod){border-top:3px solid var(--accent)}
+.fld{grid-template-columns:minmax(0,1fr) 150px;gap:3px 12px;margin-bottom:10px}
+.fld label{font-size:13px;color:var(--ink)}
+.fld small{font-size:11.5px;line-height:1.35}
+.inp{display:flex;align-items:center;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:4px;transition:border-color .15s}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.inp input{border:0;background:transparent;text-align:right;padding:6px 4px 6px 8px;min-width:0;outline:0;-moz-appearance:textfield}
+.inp input::-webkit-outer-spin-button,.inp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.inp i{font-style:normal;font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:0 8px 0 3px;white-space:nowrap}
+.fld:has(input[type=file]){grid-template-columns:minmax(0,1fr)}
+.inp:has(.fixed){border-style:dashed;background:transparent}
+input.fixed{color:var(--muted)}
+.row2{grid-template-columns:minmax(0,1fr) 120px;gap:6px 12px}
+.row2 .lab{font-size:13px}
+.row2 .lab span{font-size:12px}
+.card.mod .inp:focus-within{border-color:var(--mod);box-shadow:0 0 0 2px color-mix(in srgb,var(--mod) 22%,transparent)}
+button{border-radius:4px;font-size:12.5px;font-weight:500;padding:6px 11px;background:var(--panel)}
+button:hover{background:var(--bg)}
+.tiles{gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.tile{border-radius:6px;border:1px solid var(--line);border-top:3px solid var(--accent);border-left:1px solid var(--line);padding:12px 14px}
+.tile.good{border-top-color:var(--good)} .tile.bad{border-top-color:var(--bad)}
+.tile .k{font-size:10.5px;letter-spacing:.09em;font-weight:600}
+.tile .v{font-size:26px;margin-top:6px;letter-spacing:-.02em}
+.tile .s{font-size:11.5px;margin-top:2px}
+#cmp th{border-bottom:2px solid var(--ink);font-size:10.5px;letter-spacing:.09em;padding:8px 10px}
+#cmp td{padding:7px 10px;font-size:12.5px}
+#cmp tbody tr:hover td{background:var(--bg)}
+.charts{gap:16px}
+.chart{margin:0;padding:0;border-radius:6px;overflow:hidden}
+.fig-h{display:flex;align-items:baseline;gap:10px;padding:11px 16px 0;font-size:13.5px;font-weight:600;color:var(--ink)}
+.fig-n{font-family:var(--font-mono);font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
+.chart .plot{height:380px}
+.fig-c{margin:0;padding:8px 16px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);line-height:1.4}
+.notes{font-size:12.5px}
+.foot{max-width:1120px;margin:0 auto;padding:18px 24px 40px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.foot p{margin:4px 0;max-width:110ch}
+.foot b{color:var(--ink);font-weight:600}
+#method-sources .ms-head h2{font-size:20px}
+@media print{.top .switch,.side,button,.toplink{display:none!important}.wrap{display:block}.chart,.tile,.card{break-inside:avoid}}
+</style>
+<footer class="foot">
+  <p><b>Status.</b> Research tool. It has not been checked against telemetry from a real dive. The ALTO mass and volume are placeholders, and the example water profiles are synthetic.</p>
+  <p><b>Sources.</b> WHOI APIG depth-control report (rev. 0.3), the ALAMO ballast note for float #9291, ESS BZ-grade syntactic foam data sheet ESS260608, UNESCO EOS-80. Full references are in the method and sources section above.</p>
+</footer>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
 <script>
 //MODEL-START
@@ -663,11 +732,11 @@ function analyse(fl,g,targetP,diamM){
     var ink=cv("--ink"), muted=cv("--muted"), grd=cv("--grid"), acc=cv("--accent"), mc=cv("--mod");
     var cfg={responsive:true,displaylogo:false,modeBarButtonsToRemove:["select2d","lasso2d"]};
     function lay(title,xt,yt,extra){
-      var l={title:{text:title,font:{size:14,color:ink},x:0.02,xanchor:"left"},
+      var l={title:{text:""},
         paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{family:cv("--font-body"),color:ink,size:12},
-        margin:{l:62,r:24,t:44,b:56},legend:{orientation:"h",y:-0.2,font:{size:11}},hovermode:"closest",
-        xaxis:{title:{text:xt},gridcolor:grd,zerolinecolor:muted,linecolor:grd,mirror:false},
-        yaxis:{title:{text:yt},gridcolor:grd,zerolinecolor:grd,linecolor:grd}};
+        margin:{l:64,r:20,t:18,b:58},legend:{orientation:"h",y:-0.22,font:{size:11}},hovermode:"closest",hoverlabel:{font:{family:cv("--font-mono"),size:12},bgcolor:cv("--panel"),bordercolor:cv("--line"),font_color:ink},
+        xaxis:{title:{text:xt,font:{size:12,color:muted}},gridcolor:grd,zerolinecolor:muted,linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted,mirror:false},
+        yaxis:{title:{text:yt,font:{size:12,color:muted}},gridcolor:grd,zerolinecolor:grd,linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted}};
       for(var k in extra){l[k]=extra[k];}
       return l;
     }
@@ -676,9 +745,9 @@ function analyse(fl,g,targetP,diamM){
       {x:Array.from(grid.T),y:Array.from(grid.P),mode:"lines",name:"Temperature (\u00b0C)",line:{color:"#d1493f",width:2},hovertemplate:"%{x:.2f} \u00b0C at %{y:.0f} dbar<extra></extra>"},
       {x:Array.from(grid.S),y:Array.from(grid.P),mode:"lines",name:"Salinity (PSU)",xaxis:"x2",line:{color:acc,width:2},hovertemplate:"%{x:.3f} PSU at %{y:.0f} dbar<extra></extra>"}
     ],lay("Water column","Temperature (\u00b0C)","Pressure (dbar)",{
-      xaxis2:{overlaying:"x",side:"top",title:{text:"Salinity (PSU)"},gridcolor:"rgba(0,0,0,0)",linecolor:grd},
+      xaxis2:{overlaying:"x",side:"top",title:{text:"Salinity (PSU)",font:{size:12,color:muted}},gridcolor:"rgba(0,0,0,0)",linecolor:muted,ticks:"outside",ticklen:4,tickcolor:muted},
       yaxis:{title:{text:"Pressure (dbar)"},autorange:"reversed",gridcolor:grd,linecolor:grd},
-      margin:{l:62,r:24,t:70,b:56},
+      margin:{l:64,r:20,t:56,b:58},
       shapes:[{type:"line",xref:"paper",x0:0,x1:1,yref:"y",y0:target,y1:target,line:{color:muted,width:1,dash:"dot"}}]
     }),cfg);
 
