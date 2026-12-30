@@ -90,6 +90,7 @@ h1,h2,h3{text-wrap:balance;margin:0}
     <label for="type-alamo">ALAMO</label>
     <label for="type-alto">ALTO</label>
   </div>
+    <button type="button" class="print-sheet toplink" style="background:transparent;border:1px solid currentColor;border-radius:4px;padding:4px 10px;font:inherit;cursor:pointer;color:inherit">Print ballast sheet</button>
     <a class="toplink" href="#method-sources">Method and sources</a>
   </div>
 </header>
@@ -180,6 +181,7 @@ th.m,td.m{color:var(--mod)}
   <aside class="side">
     <section class="card">
       <h2>Float</h2>
+      <div class="fld"><label for="fid">Float ID</label><span class="inp"><input id="fid" type="text" placeholder="e.g. 9291" autocomplete="off"></span><small>Only used on the printed ballast sheet.</small></div>
       <div class="fld"><label for="mass">Mass in air</label><span class="inp"><input id="mass" type="number" step="0.1"><i>g</i></span></div>
       <div class="fld"><label for="vol">Volume, bladder retracted</label><span class="inp"><input id="vol" type="number" step="0.1"><i>mL</i></span><small>Measured at the reference temperature, 0 dbar.</small></div>
       <div class="fld"><label for="tref">Reference temperature</label><span class="inp"><input id="tref" type="number" step="0.001"><i>&deg;C</i></span></div>
@@ -250,6 +252,10 @@ th.m,td.m{color:var(--mod)}
         <span class="inp"><input id="oil-n" type="number" step="0.1" aria-label="Oil in bladder (mL)"><i>mL</i></span>
       </div>
       <div class="btns"><button type="button" id="oil-target">Set to hold target</button><button type="button" id="oil-surface">Set to hover at surface</button></div>
+    </section>
+    <section class="card" style="border-top:1px solid var(--line)">
+      <button type="button" class="print-sheet" style="width:100%;padding:10px;font-weight:600">Print ballast sheet (save as PDF)</button>
+      <p class="notes" style="margin:8px 0 0">Opens your browser's print dialog with a one-page ballast sheet built from everything entered here. Choose "Save as PDF" as the printer.</p>
     </section>
   </aside>
 
@@ -564,6 +570,29 @@ button:hover{background:var(--bg)}
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<style>
+#ballast-sheet{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body.pb{background:#fff!important;color:#000!important}
+  body.pb>*:not(#ballast-sheet){display:none!important}
+  body.pb #ballast-sheet{display:block!important;font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;line-height:1.35;color:#000;background:#fff}
+  #ballast-sheet,#ballast-sheet *{font-family:Arial,Helvetica,sans-serif!important}
+  #ballast-sheet h1{font-size:17pt;margin:0 0 2px}
+  #ballast-sheet h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:.06em;border-bottom:1.5px solid #000;margin:10px 0 4px;padding-bottom:2px}
+  #ballast-sheet .meta{font-size:9.5pt;color:#333;margin-bottom:6px}
+  #ballast-sheet table{border-collapse:collapse;width:100%;margin:2px 0 4px}
+  #ballast-sheet th,#ballast-sheet td{border-bottom:1px solid #bbb;padding:2px 6px;text-align:left;font-size:9.5pt;vertical-align:top}
+  #ballast-sheet th{font-size:8.5pt;text-transform:uppercase;letter-spacing:.05em;color:#333}
+  #ballast-sheet td.n,#ballast-sheet th.n{text-align:right;font-variant-numeric:tabular-nums}
+  #ballast-sheet .big td{font-size:11.5pt;font-weight:700}
+  #ballast-sheet .fill td{height:22px}
+  #ballast-sheet .box{border:1px solid #000;padding:6px 8px;margin:6px 0}
+  #ballast-sheet .small{font-size:8.5pt;color:#333}
+  #ballast-sheet h2,#ballast-sheet table,#ballast-sheet .box{break-inside:avoid}
+}
+</style>
+<div id="ballast-sheet" aria-hidden="true"></div>
 <script>
 //MODEL-START
 /* ---------- seawater density: UNESCO EOS-80 ---------- */
@@ -970,6 +999,84 @@ function analyse(fl,g,targetP,diamM){
     var a=analyse(readFloat(num("dm-n",0),num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var o=Math.max(0,Math.min(num("bladder",0),a.oilSurface)); $("oil-n").value=o.toFixed(1);$("oil").value=o;render();
   });
+
+  /* ---- printable ballast sheet ---- */
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+  function buildSheet(){
+    var dm=num("dm-n",0), dv=num("dv-n",0), fm=Math.max(0,num("fm-n",0)), oil=num("oil-n",0), target=num("target",500), diamM=num("diam",0)/1000;
+    var base=readFloat(0,0,0), mod=readFloat(dm,dv,fm);
+    var A=analyse(base,grid,target,diamM), B=analyse(mod,grid,target,diamM);
+    var typ=ftype==="alto"?"ALTO":"ALAMO", id=$("fid").value.trim();
+    var prof=$("prof").options[$("prof").selectedIndex].text;
+    var changed=(dm!==0||dv!==0||fm>0);
+    function row(l,a,b,u){return '<tr><td>'+l+'</td><td class="n">'+a+'</td>'+(changed?'<td class="n">'+b+'</td>':'')+'<td>'+(u||"")+'</td></tr>';}
+    var h='<h1>Ballast sheet: '+typ+(id?' #'+esc(id):'')+'</h1>';
+    h+='<div class="meta">Printed '+new Date().toLocaleString()+' &middot; Float buoyancy explorer, EOS-80 seawater, profile: '+esc(prof)+'</div>';
+
+    h+='<h2>Float as entered</h2><table><tr><th>Quantity</th><th class="n">Value</th><th>Note</th></tr>';
+    var vcT=parseFloat($("vc-t").value), vcS=parseFloat($("vc-s").value), vcD=parseFloat($("vc-dry").value), vcW=parseFloat($("vc-wet").value);
+    if(vcRes&&isFinite(vcD)&&isFinite(vcW)){
+      h+='<tr><td>Dry weight in air</td><td class="n">'+f1(vcD,1)+' g</td><td></td></tr>';
+      h+='<tr><td>Wet weight in tank</td><td class="n">'+f1(vcW,1)+' g</td><td>bladder retracted</td></tr>';
+      h+='<tr><td>Tank water</td><td class="n">'+f1(vcRes.rho,2)+' kg/m&sup3;</td><td>'+(isFinite(vcT)?f1(vcT,3)+' &deg;C':'')+(isFinite(vcS)?', '+f1(vcS,3)+' PSU':'')+'</td></tr>';
+    }
+    h+='<tr><td>Mass in air</td><td class="n">'+f1(num("mass",0),1)+' g</td><td></td></tr>';
+    h+='<tr><td>Volume, bladder retracted</td><td class="n">'+f1(num("vol",0),1)+' mL</td><td>at '+f1(num("tref",20),3)+' &deg;C, 0 dbar</td></tr>';
+    h+='<tr><td>Bladder volume, full</td><td class="n">'+f1(num("bladder",0),0)+' mL</td><td></td></tr>';
+    h+='<tr><td>Hull compressibility</td><td class="n">'+f1(num("khull",0),2)+'&times;10<sup>-6</sup>/dbar</td><td>thermal expansion '+f1(num("ahull",0),2)+'&times;10<sup>-5</sup>/K</td></tr>';
+    h+='<tr><td>Target pressure</td><td class="n">'+f1(target,0)+' dbar</td><td></td></tr></table>';
+
+    h+='<h2>Ballast to add</h2>';
+    if(changed){
+      h+='<table><tr><th>Item</th><th class="n">Amount</th><th>Note</th></tr>';
+      h+='<tr><td>Added mass</td><td class="n">'+sgn(dm,1)+' g</td><td></td></tr>';
+      h+='<tr><td>Added volume</td><td class="n">'+sgn(dv,1)+' mL</td><td></td></tr>';
+      h+='<tr><td>BZ-24 syntactic foam</td><td class="n">'+f1(fm,1)+' mL</td><td>'+(fm>0?f1(mod.mf*1000,1)+' g at '+FOAM.dens+' kg/m&sup3;'+($("fm-wet").checked?', worst-case water uptake included':''):'')+'</td></tr></table>';
+      var Tt=isFinite(vcT)?vcT:mod.Tref;
+      if(vcRes){
+        var Vt=(mod.V0*(1+mod.ah*(Tt-mod.Tref))+mod.Vf)*1e6, m=(mod.m+mod.mf)*1000, wetExp=m-vcRes.rho*Vt/1000;
+        h+='<div class="box"><b>Expected tank reading after these changes</b> (bladder retracted, same tank water): dry weight <b>'+f1(m,1)+' g</b>, wet weight <b>'+f1(wetExp,1)+' g</b>, volume <b>'+f1(Vt,1)+' mL</b>.</div>';
+      } else {
+        h+='<div class="box small">Enter the tank weighing in step 1 to print the expected dry and wet weights after these changes.</div>';
+      }
+    } else {
+      h+='<p>No mass, volume or foam added.</p>';
+    }
+
+    h+='<h2>Predicted behaviour</h2><table><tr><th>Quantity</th><th class="n">As entered</th>'+(changed?'<th class="n">With changes</th>':'')+'<th></th></tr>';
+    h+=row('Surface reserve, bladder full',f1(A.reserveG,0)+' g',f1(B.reserveG,0)+' g','');
+    h+=row('Oil to hover at the surface',A.oilSurface<0?'none':f1(A.oilSurface,1)+' mL',B.oilSurface<0?'none':f1(B.oilSurface,1)+' mL','');
+    h+=row('Net lift at '+f1(target,0)+' dbar, bladder retracted',sgn(A.netTargetG,1)+' g',sgn(B.netTargetG,1)+' g','');
+    h+=row('Oil to hold '+f1(target,0)+' dbar',A.oilTarget<0?'none':f1(A.oilTarget,1)+' mL',B.oilTarget<0?'none':f1(B.oilTarget,1)+' mL','');
+    function md(a){return a.maxDepthP===null?'deeper than '+(grid.n-1)+' dbar':f1(a.maxDepthP,0)+' dbar';}
+    h+=row('Max depth, bladder fully retracted',md(A),md(B),'');
+    h+='</table>';
+    if(fm>0){h+='<div class="box small">Foam rating: BZ-24 service '+FOAM.serviceDbar+' dbar, hydrostatic crush '+FOAM.crushDbar+' dbar. '+esc($("fm-check").textContent)+'</div>';}
+
+    var ps=[0,100,250,500,1000,1500,2000], oils=[0,oil];
+    h+='<h2>Net lift (g) by pressure, positive rises</h2><table><tr><th class="n">Pressure (dbar)</th><th class="n">Retracted, as entered</th>'+(changed?'<th class="n">Retracted, with changes</th>':'')+'<th class="n">'+f1(oil,0)+' mL oil, as entered</th>'+(changed?'<th class="n">'+f1(oil,0)+' mL oil, with changes</th>':'')+'</tr>';
+    ps.forEach(function(P){ if(P>grid.n-1)return;
+      function v(a,o){return sgn((a.hn[P]+grid.rho[P]*o*1e-6)*1000,1);}
+      h+='<tr><td class="n">'+P+'</td><td class="n">'+v(A,0)+'</td>'+(changed?'<td class="n">'+v(B,0)+'</td>':'')+'<td class="n">'+v(A,oil)+'</td>'+(changed?'<td class="n">'+v(B,oil)+'</td>':'')+'</tr>';
+    });
+    h+='</table>';
+
+    h+='<h2>Measured after ballasting</h2><table class="fill"><tr><th>Item</th><th>Reading</th><th>Item</th><th>Reading</th></tr>'+
+       '<tr><td>Dry weight (g)</td><td></td><td>Tank temperature (&deg;C)</td><td></td></tr>'+
+       '<tr><td>Wet weight (g)</td><td></td><td>Tank salinity (PSU)</td><td></td></tr>'+
+       '<tr><td>Ballast added (g / mL / foam)</td><td></td><td>Done by / date</td><td></td></tr></table>';
+    h+='<p class="small">Model assumptions: oil is incompressible with no thermal expansion; hull volume follows the compressibility and thermal expansion above; BZ-24 compressibility is assumed from the data sheet modulus ('+(FOAM.kf*1e6).toFixed(1)+'&times;10<sup>-6</sup>/dbar). Seawater density is UNESCO EOS-80. Static model only: it does not include drag, bladder stiffness or real dive data. Check any ballast change against a tank weighing.</p>';
+    $("ballast-sheet").innerHTML=h;
+  }
+  function printSheet(){
+    if(!grid)return;
+    try{volCalc();buildSheet();}catch(e){$("warn").textContent="Could not build the ballast sheet: "+e.message;return;}
+    document.body.classList.add("pb");
+    var done=function(){document.body.classList.remove("pb");window.removeEventListener("afterprint",done);};
+    window.addEventListener("afterprint",done);
+    window.print();
+  }
+  document.querySelectorAll(".print-sheet").forEach(function(b){b.addEventListener("click",printSheet);});
   $("dm-fit").addEventListener("click",function(){
     var a=analyse(readFloat(0,num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var d=Math.round(a.netTargetG*10)/10;
