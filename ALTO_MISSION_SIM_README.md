@@ -31,8 +31,7 @@ This version is for the ALTO only. Its limits are fixed in one block, `const FLO
 | Level | Where it appears | Meaning |
 |---|---|---|
 | **Alarm** | Red banner pinned to the top of the page. The offending inputs are outlined in red. | The float is likely to be lost or damaged, or to stop sending data. Fix these before deploying. |
-| **Warning** | ⚠ list under the mission summary. | Something is odd, against the manual, or not doing what it looks like. Check it. |
-| **alamo-cmd note** | ℹ in grey at the end of the warnings list. | A value alamo-cmd accepts but hasn't sent before, and bench-only commands. See [alamo-cmd bounds](#alamo-cmd-bounds). |
+| **Warning** | ⚠ pop-up in the bottom-right corner when it first appears (on loading, or after an edit). It fades after about 14 s, stays while the mouse is over it, and × closes it. | Something is odd, against the manual, or not doing what it looks like. Check it. |
 | **Cycle note** | Notes column of the cycle-by-cycle timeline. | What happened to the float in a particular simulated dive. |
 
 ## Settings the rules use
@@ -175,7 +174,6 @@ Alarms 13 to 18 came from a check of the checker against the manual v3.6 (2026-1
 | Rule | Trigger | Why |
 |---|---|---|
 | Phase never loaded | `MNM = 0` for a phase | Per the manual, when a phase with MNM 0 is due, an error is logged and the current phase keeps running. |
-| Phase never runs | the MPS → MNS chain never reaches a phase | The phase's settings are unused. Check MNS. |
 | Start phase missing | `MPS` names a phase with no settings | The simulation starts in the first defined phase. |
 | No MNM at all | the mission has no MNM settings | There are no dive cycles. |
 | No contact for over 30 days (**judgment**) | a simulated cycle longer than 30 days | The float only hears remote commands at the surface, so a mistake can't be fixed for that long. |
@@ -196,7 +194,6 @@ Alarms 13 to 18 came from a check of the checker against the manual v3.6 (2026-1
 | Seeks back to back | `PSM = 1` and `PSW ≥ PST` | Park seeks run continuously, so the float never just drifts. |
 | Park longer than PTO | the last park seek's PSW wait runs past PTO | The manual: PTO and PTH don't cut the PSW wait short. |
 | No fall | `PFM = 1` and `PFD ≤ DTD` | There is nothing to fall to. |
-| PFD ignored | `PFM = 0` and `PFD > DTD` | The profile starts from park depth. |
 | PFV overrides PFD | `PFM = 1`, `PFV > 0` and `PFD > DTD` | The fall time is fixed, so the profile may not start at PFD. |
 
 ### Sampling and timing

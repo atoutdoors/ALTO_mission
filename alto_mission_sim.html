@@ -56,6 +56,14 @@ input.bad{outline:3px solid #d32f2f!important;background:#ffebee!important;color
 .warn li{color:var(--red);font-size:14px;padding:2px 0}
 .warn li::before{content:"\26A0  "}
 .warn li.nt{color:var(--mute)}.warn li.nt::before{content:"\2139  "}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 32px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;background:var(--card,#fff);color:var(--ink);border:1px solid var(--line);border-left:4px solid #c62828;border-radius:6px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px;line-height:1.4;animation:toastin .25s ease-out}
+.toast.nt{border-left-color:var(--mute)}
+.toast .ic{flex:none;color:#c62828;font-weight:700}.toast.nt .ic{color:var(--mute)}
+.toast .tx{flex:1}
+.toast button{flex:none;background:none;border:0;color:var(--mute);font-size:18px;line-height:1;cursor:pointer;padding:0 2px;min-height:0}
+.toast.out{opacity:0;transform:translateX(20px);transition:opacity .3s,transform .3s}
+@keyframes toastin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
 .chartbox{background:var(--sea);border:1px solid var(--line);border-radius:8px;padding:6px}
 #ts{display:block;width:100%;touch-action:none;user-select:none}
@@ -107,7 +115,7 @@ input.chg{border-color:var(--orange);background:var(--chg)}
  #params{position:sticky;top:0;max-height:100vh;overflow:auto;padding:22px 4px 22px 0}
  #params table{font-size:13px} #params td.val input{width:7.5em}
 }
-@media(max-width:1149px){.layout{display:flex;flex-direction:column}.left{display:contents}#summary{order:1}#series{order:2}#params{order:3;padding:22px 0;border-bottom:1px solid var(--line)}#sampling{order:4}}
+@media(max-width:1149px){.layout{display:flex;flex-direction:column}.left{display:contents}#series{order:2}#params{order:3;padding:22px 0;border-bottom:1px solid var(--line)}#sampling{order:4}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.sec{display:table-row}}
 #upd{transition:background .4s}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -217,12 +225,6 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
 <div id="alarm" role="alert" hidden><div class="wrap" id="alarmbody"></div></div>
 <main class="wrap layout">
 <div class="left">
-<section id="summary">
- <h2 id="headline">Mission</h2>
- <div class="figs" id="figs"></div>
- <ul class="warn" id="warns"></ul>
-</section>
-
 <section id="series">
  <h2>Time series</h2>
  <p class="sub">Pressure against time for the whole run. Drag across the plot to zoom in; double-click or Reset zoom to see it all. When you've changed settings, the grey line is the mission as loaded.</p>
@@ -269,6 +271,7 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
  <div class="scroll"><table class="stack" id="ptab"></table></div>
 </aside>
 </main>
+<div id="toasts" aria-live="polite"></div>
 <div class="wrap">
 
 <section id="save">
@@ -286,7 +289,7 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
 </div>
 
 <script>
-window.addEventListener("error",e=>{if(/ResizeObserver/.test(String(e.message))) return;const w=document.getElementById("warns");if(w) w.innerHTML="<li>The page hit a script error ("+String(e.message).replace(/[<>&]/g,"")+"). Try a current Chrome, Edge or Firefox.</li>";});
+window.addEventListener("error",e=>{if(/ResizeObserver/.test(String(e.message))) return;const w=document.getElementById("toasts");if(w){const d=document.createElement("div");d.className="toast";d.textContent="\u26A0 The page hit a script error ("+String(e.message)+"). Try a current Chrome, Edge or Firefox.";w.appendChild(d);}});
 </script>
 <script>
 {
@@ -794,7 +797,6 @@ function staticWarnings(m,o){
   }
   let ph=get("MPS",null,0); if(!phases.includes(ph)) ph=phases[0];
   const seen=[]; while(phases.includes(ph)&&!seen.includes(ph)){seen.push(ph);ph=get("MNS",ph,ph);}
-  for(const p of phases) if(!seen.includes(p)) w.push(`phase ${p} never runs: the phases go ${seen.join(" → ")} (check MNS)`);
   // timeouts that the manual says must be multiples of the state's sampling interval
   const mult=(codes,iv,ivName)=>{const s=get(iv,null,0)/1000; if(!(s>0)) return;
     for(const k of codes){const x=get(k,null); if(x!==undefined&&x%s) w.push(`${k} ${x} s is not a multiple of ${ivName} (${s} s), as the manual requires`);}};
@@ -828,8 +830,6 @@ function staticWarnings(m,o){
   }
   const ptd=parsePTD(val("PTD"));
   if(ptd) w.push(o&&ptd<=o.t0?`PTD ${val("PTD")} is before the simulation start, so it is never used`:`PTD ${val("PTD")} is set: it ends the next park only (then resets to 0), overriding PTH and PTO`);
-  const pfdOff=usedPh.filter(ph=>get("PFM",ph,0)!==1&&get("PFD",ph,0)>get("DTD",ph,300));
-  if(pfdOff.length) w.push(`PFM is 0 in phase ${pfdOff.join(", ")}: PFD is ignored there, so the profile starts from park depth`);
   for(const ph of usedPh){
     if(get("PFM",ph,0)===1&&get("PFV",ph,0)>0&&get("PFD",ph,0)>get("DTD",ph,300)) w.push(`phase ${ph}: PFV${ph} ${get("PFV",ph)} s overrides the fall time calculated from PFD${ph} ${get("PFD",ph,0)}, so the profile may not start at PFD`);
     const dtd=get("DTD",ph,300), seeks=get("DCM",null,1)?get("DCA",null,3):0;
@@ -1106,25 +1106,27 @@ function rerun(){
   u.classList.add("flash"); clearTimeout(u._t); u._t=setTimeout(()=>u.classList.remove("flash"),700);
   lastChange="";
 }
+/* warnings pop up as toasts when they first appear */
+let shownWarn=new Set();
+function toast(msg,note){
+  const box=$("toasts"); if(!box) return;
+  const t=document.createElement("div"); t.className="toast"+(note?" nt":""); t.setAttribute("role","status");
+  t.innerHTML=`<span class="ic">${note?"\u2139":"\u26A0"}</span><span class="tx">${esc(msg)}</span><button type="button" aria-label="Dismiss">\u00D7</button>`;
+  const close=()=>{t.classList.add("out"); setTimeout(()=>t.remove(),300);};
+  t.querySelector("button").onclick=close;
+  let timer=setTimeout(close,note?8000:14000);
+  t.onmouseenter=()=>clearTimeout(timer); t.onmouseleave=()=>{timer=setTimeout(close,4000);};
+  box.appendChild(t);
+  while(box.children.length>6) box.firstElementChild.remove();
+}
 function renderSummary(){
-  const r=runNow, st=phaseStats(r), so=runOrig?phaseStats(runOrig):null, o=opts();
-  const nCh=Object.keys(S.edits).length;
-  const np=x=>x.cycles.filter(c=>!c.diag).length, nNow=np(r), nOrig=runOrig?np(runOrig):0;
-  $("headline").textContent=`${nNow} profiles in ${o.days} days`+(nCh?` with ${nCh} change${nCh>1?"s":""}`:"");
-  const was=(a,b)=>so&&a!==b?`<span class="was">was ${esc(b)}</span>`:"";
-  const figs=[];
-  figs.push(`<div class="fig"><b>${nNow}</b><span>profiles in ${o.days} days${r.cycles.some(c=>c.diag)?" after the diagnostic dive":""}</span>${runOrig?was(String(nNow),String(nOrig)):""}</div>`);
-  for(const ph of r.m.phases){
-    const s=st[ph], so2=so&&so[ph];
-    const now=s?fdur(s.sum/s.n):"never runs", before=so?(so2?fdur(so2.sum/so2.n):"never runs"):now;
-    const park=r.m.get("DTD",ph,300), prof=s?Math.round(s.last.prof):null;
-    figs.push(`<div class="fig"><b style="color:${pcol(ph)}">${esc(now)}</b><span>phase ${ph} cycle · ${s?s.n:0} of ${r.m.get("MNM",ph,1)} run · park ${park}${prof!=null?` · profile ${prof}`:""} dbar</span>${was(now,before)}</div>`);
-  }
-  $("figs").innerHTML=figs.join("");
+  const r=runNow, o=opts();
   const w=[...new Set([...staticWarnings(r.m,o),...r.warns,...r.cycles.flatMap(c=>c.notes)])];
   let cc={W:[],N:[]}; if(mission.format==="command") try{cc=cmdChecks(buildFile());}catch(e){}
-  $("warns").innerHTML=w.map(x=>`<li>${esc(x)}</li>`).join("")+cc.W.map(x=>`<li class="ac">alamo-cmd: ${esc(x)}</li>`).join("")
-    +cc.N.map(x=>`<li class="nt">alamo-cmd note: ${esc(x)}</li>`).join("");
+  const all=[...w.map(x=>[x,false]),...cc.W.map(x=>["alamo-cmd: "+x,false])];
+  const now=new Set(all.map(a=>a[0]));
+  for(const [msg,note] of all) if(!shownWarn.has(msg)) toast(msg,note);
+  shownWarn=now;
 }
 function renderCycles(){
   const rows=runNow.cycles.slice(0,1000).map(c=>`<tr><td>${c.diag?"diag":c.n}</td><td>${c.diag?"–":c.phase}</td><td>${c.diag?"–":c.mpc}</td><td>${fdate(c.start)}</td><td>${Math.round(c.park)}</td><td>${(c.parkS/3600).toFixed(1)}</td><td>${c.diag?"–":fdur(c.stages.descend)}</td><td>${c.diag?"–":c.parkSeeks||0}</td><td>${Math.round(c.prof)}</td><td>${fdate(c.surf)}</td><td>${fdur(c.end-c.start)}</td><td>${c.ctd}</td></tr>`);
@@ -1419,7 +1421,7 @@ function load(text,name,edits={}){
   $("mname").textContent=S.name+(m.meta.version?` · version ${m.meta.version}`:"")+(m.meta.serial?` · float ${m.meta.serial}`:"")+` · ${m.params.size} settings`;
   renderParams(); renderQuick(); lastChange=""; rerun(); return true;
 }
-function alert2(msg){$("warns").innerHTML=`<li>${esc(msg)}</li>`;}
+function alert2(msg){toast(msg);}
 function save(){
   S.opts={days:$("days").value,t0:$("t0").value,mode:$("mode").value,down:$("down").value,air:$("air").value,gps:$("gps").value,tx:$("tx").value,sensor:$("sensor").value,water:$("water").value};
   try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}
