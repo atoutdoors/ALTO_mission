@@ -198,18 +198,18 @@ th.m,td.m{color:var(--mod)}
       <h2>What if: add mass or volume</h2>
       <div class="row2">
         <div class="lab">Added mass <span id="dm-out"></span></div>
-        <input id="dm" type="range" min="-300" max="300" step="1">
-        <span class="inp"><input id="dm-n" type="number" step="1" aria-label="Added mass (g)"><i>g</i></span>
+        <input id="dm" type="range" min="-1000" max="20000" step="5">
+        <span class="inp"><input id="dm-n" type="number" step="1" min="-1000" max="20000" aria-label="Added mass (g)"><i>g</i></span>
       </div>
       <div class="row2">
         <div class="lab">Added volume <span id="dv-out"></span></div>
-        <input id="dv" type="range" min="-300" max="300" step="1">
-        <span class="inp"><input id="dv-n" type="number" step="1" aria-label="Added volume (mL)"><i>mL</i></span>
+        <input id="dv" type="range" min="-1000" max="30000" step="10">
+        <span class="inp"><input id="dv-n" type="number" step="1" min="-1000" max="30000" aria-label="Added volume (mL)"><i>mL</i></span>
       </div>
       <div class="row2">
         <div class="lab">BZ-24 syntactic foam <span id="fm-out"></span></div>
-        <input id="fm" type="range" min="0" max="500" step="1">
-        <span class="inp"><input id="fm-n" type="number" step="1" min="0" aria-label="BZ-24 syntactic foam (mL)"><i>mL</i></span>
+        <input id="fm" type="range" min="0" max="30000" step="10">
+        <span class="inp"><input id="fm-n" type="number" step="1" min="0" max="30000" aria-label="BZ-24 syntactic foam (mL)"><i>mL</i></span>
       </div>
       <div class="chk"><input id="fm-wet" type="checkbox"><label for="fm-wet">Assume worst-case water uptake (1% of foam mass)</label></div>
       <p class="notes" id="fm-info" style="margin:0 0 8px"></p>
@@ -747,9 +747,9 @@ function analyse(fl,g,targetP,diamM){
     /* tiles */
     var tiles=[
       {k:"Surface reserve, bladder full",v:sgn(B.reserveG,0)+" g",s:sgn(B.reserveMl,0)+" mL"+(B.freeboardCm!==null?" \u00b7 "+f1(B.freeboardCm,1)+" cm freeboard":""),c:B.reserveG<0?"bad":"good"},
-      {k:"Oil to hover at surface",v:f1(B.oilSurface,1)+" mL",s:base.Vb>0?f1(B.oilSurface/(base.Vb*1e6)*100,0)+"% of bladder":"",c:B.oilSurface>base.Vb*1e6?"bad":""},
+      {k:"Oil to hover at surface",v:B.oilSurface<0?"none":f1(B.oilSurface,1)+" mL",s:B.oilSurface<0?"floats with the oil fully in":(base.Vb>0?f1(B.oilSurface/(base.Vb*1e6)*100,0)+"% of bladder":""),c:B.oilSurface>base.Vb*1e6?"bad":""},
       {k:"Max depth, bladder retracted",v:B.maxDepthP===null?"> "+(grid.n-1)+" dbar":B.maxDepthP<=0?"surface":f1(B.maxDepthP,0)+" dbar",s:B.maxDepthP&&B.maxDepthP>0?"\u2248 "+f1(pressureToDepth(B.maxDepthP),0)+" m":(B.maxDepthP===null?"sinks past the profile":"cannot dive"),c:B.maxDepthP===0?"bad":""},
-      {k:"Oil to hold "+f1(target,0)+" dbar",v:f1(B.oilTarget,1)+" mL",s:B.oilTarget<0?"too light: "+f1(-B.oilTarget,1)+" mL short of retracted":(base.Vb>0?f1(B.oilTarget/(base.Vb*1e6)*100,0)+"% of bladder":""),c:(B.oilTarget<0||B.oilTarget>base.Vb*1e6)?"bad":""},
+      {k:"Oil to hold "+f1(target,0)+" dbar",v:B.oilTarget<0?"none":f1(B.oilTarget,1)+" mL",s:B.oilTarget<0?"too buoyant to hold it, even with the oil in":(base.Vb>0?f1(B.oilTarget/(base.Vb*1e6)*100,0)+"% of bladder":""),c:(B.oilTarget<0||B.oilTarget>base.Vb*1e6)?"bad":""},
       {k:"At current oil ("+oil.toFixed(1)+" mL)",v:eqMod===null?"> "+(grid.n-1)+" dbar":eqMod<=0?"surface":f1(eqMod,0)+" dbar",s:"net at surface "+sgn(netSurf(mod,B),0)+" g",c:""}
     ];
     $("tiles").innerHTML=tiles.map(function(t){return '<div class="tile '+(t.c||"")+'"><div class="k">'+t.k+'</div><div class="v">'+t.v+'</div><div class="s">'+t.s+'</div></div>';}).join("");
@@ -902,9 +902,9 @@ function analyse(fl,g,targetP,diamM){
   function applyPreset(kind,keepOil){
     var p=PRESETS[kind]; ftype=kind;
     ["mass","vol","tref","bladder","khull","ahull","diam","target"].forEach(function(k){$(k).value=p[k];});
-    $("dm").min=-p.dmRange;$("dm").max=p.dmRange;$("dv").min=-p.dvRange;$("dv").max=p.dvRange;
+    $("dm").min=-1000;$("dm").max=20000;$("dv").min=-1000;$("dv").max=30000;
     $("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;
-    $("fc-depth").value=1000;$("fm").max=p.fmRange;$("fm-n").value=0;$("fm").value=0;
+    $("fc-depth").value=1000;$("fm").max=30000;$("fm-n").value=0;$("fm").value=0;
     $("oil").max=p.bladder;
     var a=analyse(readFloat(0,0),grid,p.target,num("diam",0)/1000);
     var o=Math.max(0,Math.min(p.bladder,a.oilTarget));
@@ -941,7 +941,7 @@ function analyse(fl,g,targetP,diamM){
   $("dm-fit").addEventListener("click",function(){
     var a=analyse(readFloat(0,num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var d=Math.round(a.netTargetG*10)/10;
-    var lim=parseFloat($("dm").max); if(Math.abs(d)>lim){$("dm").min=-Math.ceil(Math.abs(d)*1.2);$("dm").max=Math.ceil(Math.abs(d)*1.2);}
+    
     $("dm-n").value=d;$("dm").value=d;render();
   });
   $("fc-depth").addEventListener("input",schedule);
