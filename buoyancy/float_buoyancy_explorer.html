@@ -215,16 +215,6 @@ th.m,td.m{color:var(--mod)}
       <div id="warn" role="status"></div>
     </section>
 
-    <section class="card">
-      <h2>Oil in bladder</h2>
-      <div class="row2">
-        <div class="lab">Oil <span id="oil-out"></span></div>
-        <input id="oil" type="range" min="0" max="390" step="0.1">
-        <span class="inp"><input id="oil-n" type="number" step="0.1" aria-label="Oil in bladder (mL)"><i>mL</i></span>
-      </div>
-      <div class="btns"><button type="button" id="oil-target">Set to hold target</button><button type="button" id="oil-surface">Set to hover at surface</button></div>
-    </section>
-
     <section class="card mod">
       <h2>What if: add mass or volume</h2>
       <div class="row2">
@@ -250,6 +240,16 @@ th.m,td.m{color:var(--mod)}
         <button type="button" id="dm-reset">Reset</button>
       </div>
       <p class="notes" style="margin-top:8px">Negative mass or volume removes it. Added volume follows the hull's compressibility and thermal expansion. Foam from the calculator adds its own volume and mass and compresses with the BZ-24 modulus. Orange shows the modified float against the teal baseline.</p>
+    </section>
+
+    <section class="card">
+      <h2>Oil in bladder</h2>
+      <div class="row2">
+        <div class="lab">Oil <span id="oil-out"></span></div>
+        <input id="oil" type="range" min="0" max="390" step="0.1">
+        <span class="inp"><input id="oil-n" type="number" step="0.1" aria-label="Oil in bladder (mL)"><i>mL</i></span>
+      </div>
+      <div class="btns"><button type="button" id="oil-target">Set to hold target</button><button type="button" id="oil-surface">Set to hover at surface</button></div>
     </section>
   </aside>
 
