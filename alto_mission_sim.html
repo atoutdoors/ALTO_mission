@@ -5,11 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALTO mission simulator</title>
 <meta name="claude:search" content="An interactive simulator for ALTO profiling float mission files. Load a mission command file, see a depth-against-time plot of the dive cycles and a sampling schematic for each phase, edit any parameter to see the effect, and save the edited mission under a new name.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#f4f6fa;--card:#ffffff;--ink:#14213d;--mute:#56637a;--panel:#edf1f7;--line:#dbe2ec;--blue:#1565c0;--blue2:#0b3d91;
- --navy:#0b1f4b;--pri:#0b1f4b;--acc:#d10f58;--orange:#e8710a;--red:#c62828;--sea:#f6f9fd;--chg:#fde8f0}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#070f26;--card:#0d1934;--ink:#e6ecf7;--mute:#9aa8c3;--panel:#142347;--line:#22335c;--blue:#5aa9ff;--blue2:#9cccff;--pri:#2f6bff;--acc:#ff4d8d;--red:#ff6b6b;--sea:#0a1530;--chg:#3b1428}}
-:root[data-theme=dark]{--bg:#070f26;--card:#0d1934;--ink:#e6ecf7;--mute:#9aa8c3;--panel:#142347;--line:#22335c;--blue:#5aa9ff;--blue2:#9cccff;--pri:#2f6bff;--acc:#ff4d8d;--red:#ff6b6b;--sea:#0a1530;--chg:#3b1428}
+/* palette and type follow the float buoyancy explorer */
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#ffffff;--ink:#0f1b24;--mute:#59676f;--panel:#eef2f4;--line:#dce2e7;--blue:#0b6580;--blue2:#084d62;
+ --navy:#0f2a3a;--pri:#0b6580;--acc:#c2410c;--orange:#9a5b00;--red:#b3261e;--good:#23724a;--sea:#f8fafb;--chg:#fdeee4;
+ --font-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1a1f;--card:#15252c;--ink:#e3edf0;--mute:#8fa3ab;--panel:#1b2e36;--line:#2a3f48;--blue:#4cc2d6;--blue2:#8fdbe7;--pri:#1d86a3;--acc:#ff9a5c;--orange:#e8b45c;--red:#ff8a80;--good:#5fd08c;--sea:#11212a;--chg:#3a2618}}
+:root[data-theme=dark]{--bg:#0e1a1f;--card:#15252c;--ink:#e3edf0;--mute:#8fa3ab;--panel:#1b2e36;--line:#2a3f48;--blue:#4cc2d6;--blue2:#8fdbe7;--pri:#1d86a3;--acc:#ff9a5c;--orange:#e8b45c;--red:#ff8a80;--good:#5fd08c;--sea:#11212a;--chg:#3a2618}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{background:var(--bg)}
@@ -152,12 +157,49 @@ tr.unset td.val input::placeholder{color:var(--mute)}
 }
 @media(max-width:1149px){#params{padding:22px clamp(16px,2vw,26px);border-bottom:1px solid var(--line)}}
 @media(max-width:600px){section,#wishbox,#params{border-radius:10px;padding:18px 14px}header{padding:22px 0 18px}}
+/* float buoyancy explorer theme */
+body{font:15px/1.45 var(--font-sans)}
+h1,h2,h3{font-family:var(--font-sans);letter-spacing:-.01em}
+code,td.code,textarea,.qgrid th[scope=row] b,.qglob label b{font-family:var(--font-mono)}
+header{background:var(--navy);padding:22px 0 20px}
+header .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8fb4c4;margin:0 0 6px}
+header h1{font-size:clamp(24px,2.6vw,30px);font-weight:600;letter-spacing:-.015em;margin:0 0 6px}
+header .sub{color:#b9c9d3;font-size:14px}
+header code{background:rgba(255,255,255,.1)}
+header button,header .btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.35)}
+header .btn.pri{background:#1d86a3;border-color:#1d86a3;color:#fff!important}
+header .btn.pri:hover{filter:brightness(1.1)}
+header summary{color:#8fd3e2}
+header :focus-visible{outline-color:#fff}
+button,.btn{border-radius:4px;font-size:14px;font-weight:500;background:var(--card)}
+button:hover,.btn:hover{border-color:var(--blue);background:var(--bg)}
+button.pri,.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+input,select,textarea,#wish{border-radius:5px}
+input,select{font-family:var(--font-mono);font-size:14px;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+section,#wishbox,#params{border-radius:6px;border-top:3px solid var(--blue);box-shadow:0 1px 0 rgba(15,27,36,.03)}
+section h2,#params h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--ink);padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+#summary h2#headline{font-size:20px;font-weight:600;text-transform:none;letter-spacing:-.01em;border:0;padding:0;margin-bottom:6px}
+.schem h3{font-size:13px;font-weight:600}
+.fig{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:6px;padding:12px 14px}
+.fig b{font-family:var(--font-mono);font-weight:500;font-variant-numeric:tabular-nums;font-size:clamp(19px,1.7vw,24px)}
+.fig span{font-size:12.5px;line-height:1.35}
+.fig .was{font-size:12px}
+.chartbox,.schem svg{border-radius:6px}
+thead th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+tr.sec th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+td.used,#readout,#upd{font-family:var(--font-mono);font-size:12.5px}
+.ok{color:var(--good)}
+summary{color:var(--blue);font-weight:600;font-size:13.5px}
+#wishbox .chip{color:var(--blue)}
+#drop{background:rgba(11,101,128,.16)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]&&c.closest('table').rows[0].cells[i].textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div id="drop">Drop the mission file to load it</div>
 <header><div class="wrap">
+ <p class="eyebrow">Mission file check · ALTO profiling float</p>
  <h1>ALTO mission simulator</h1>
  <p class="sub">Load an ALTO mission file (the <code>CODE [phase] value ; comment</code> format), see what the float would do, change any setting and save the result as a new mission file.</p>
  <div class="bar">
