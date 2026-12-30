@@ -1350,7 +1350,7 @@ function rerun(){
   lastChange="";
 }
 /* warnings pop up as toasts when they first appear */
-let shownWarn=new Set(), lastAlarms=[];
+let shownWarn=new Set(), curWarn=[], warnTimer=0, lastAlarms=[];
 function toast(msg,note){
   const box=$("toasts"); if(!box) return;
   const t=document.createElement("div"); t.className="toast"+(note?" nt":""); t.setAttribute("role","status");
@@ -1367,10 +1367,18 @@ function renderSummary(){
   const w=[...new Set([...staticWarnings(r.m,o),...r.warns,...r.cycles.flatMap(c=>c.notes)])];
   let cc={W:[],N:[]}; if(mission.format==="command") try{cc=cmdChecks(buildFile());}catch(e){}
   const all=[...w.map(x=>[x,false]),...cc.W.map(x=>["alamo-cmd: "+x,false])];
-  const now=new Set(all.map(a=>a[0]));
-  for(const [msg,note] of all) if(!shownWarn.has(msg)) toast(msg,note);
-  shownWarn=now;
+  curWarn=all;
+  // while a value is being typed, wait until typing pauses (or the box is left) before popping up
+  const a=document.activeElement, typing=a&&a.matches&&a.matches("input:not([type=checkbox]),textarea");
+  clearTimeout(warnTimer);
+  if(typing) warnTimer=setTimeout(flushWarn,2000); else flushWarn();
 }
+function flushWarn(){
+  clearTimeout(warnTimer);
+  for(const [msg,note] of curWarn) if(!shownWarn.has(msg)) toast(msg,note);
+  shownWarn=new Set(curWarn.map(a=>a[0]));
+}
+document.addEventListener("change",e=>{if(e.target.matches&&e.target.matches("input,select,textarea")) setTimeout(flushWarn,200);});
 function renderCycles(){
   const rows=runNow.cycles.slice(0,1000).map(c=>`<tr><td>${c.diag?"diag":c.n}</td><td>${c.diag?"–":c.phase}</td><td>${c.diag?"–":c.mpc}</td><td>${fdate(c.start)}</td><td>${Math.round(c.park)}</td><td>${(c.parkS/3600).toFixed(1)}</td><td>${c.diag?"–":fdur(c.stages.descend)}</td><td>${c.diag?"–":c.parkSeeks||0}</td><td>${Math.round(c.prof)}</td><td>${fdate(c.surf)}</td><td>${fdur(c.end-c.start)}</td><td>${c.ctd}</td></tr>`);
   $("cyc").innerHTML=`<thead><tr><th>Profile</th><th>Phase</th><th>Cycle</th><th>Descent starts</th><th>Park dbar</th><th>Park h</th><th>Descent state</th><th>Park seeks</th><th>Profile dbar</th><th>Surfaces</th><th>Cycle length</th><th>CTD records</th></tr></thead><tbody>${rows.join("")}</tbody>`
@@ -1646,7 +1654,7 @@ function renderSave(){
 }
 /* every current alarm and warning must be ticked before the file is saved or copied */
 function acknowledge(action,go){
-  const al=lastAlarms||[], ws=[...shownWarn];
+  const al=lastAlarms||[], ws=curWarn.map(a=>a[0]);
   if(!al.length&&!ws.length){go();return;}
   const dlg=$("ackdlg");
   const item=(cls,html)=>`<li class="${cls}"><label><input type="checkbox" class="ackbox"><span>${html}</span></label></li>`;
