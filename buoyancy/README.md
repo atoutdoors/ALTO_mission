@@ -13,6 +13,12 @@ plus the oil needed to hover at the surface or hold a target pressure, and the e
 - [`float_buoyancy.py`](float_buoyancy.py): the same model from the command line (needs numpy and matplotlib; uses `gsw` if installed, otherwise a built-in EOS-80).
 - [`example_profile.csv`](example_profile.csv): a synthetic profile for trying the tools. It is not a measurement.
 
+## Float log and learned model
+
+**Save float** writes the inputs, predictions and any uploaded profile to an Excel log. In desktop Chrome or Edge it writes to the file you pick; other browsers download a copy. Add the outcome after ballasting, and the page compares it with the saved entry.
+
+The **STANDARD / LEARNED** switch is on STANDARD by default. LEARNED adds a gram offset from logged outcomes, and adjusts hull compressibility only when one weighed float has outcomes at least 500 dbar apart. Tested with simulated floats only.
+
 ## Command line
 
 ```
