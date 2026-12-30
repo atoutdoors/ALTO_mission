@@ -34,6 +34,8 @@ This version is for the ALTO only. Its limits are fixed in one block, `const FLO
 | **Warning** | ⚠ pop-up in the bottom-right corner when it first appears (on loading, or after an edit). It fades after about 14 s, stays while the mouse is over it, and × closes it. | Something is odd, against the manual, or not doing what it looks like. Check it. |
 | **Cycle note** | Notes column of the cycle-by-cycle timeline. | What happened to the float in a particular simulated dive. |
 
+Before the page saves or copies a mission file, it lists every current alarm and warning. Each one has to be ticked (or use **Acknowledge all**) before **Save** or **Copy** goes ahead. With none, the file is made straight away.
+
 ## Settings the rules use
 
 Besides the mission file, some rules depend on these page settings (Python flags in brackets).

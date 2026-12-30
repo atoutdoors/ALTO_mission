@@ -63,6 +63,18 @@ input.bad{outline:3px solid #d32f2f!important;background:#ffebee!important;color
 .toast .tx{flex:1}
 .toast button{flex:none;background:none;border:0;color:var(--mute);font-size:18px;line-height:1;cursor:pointer;padding:0 2px;min-height:0}
 .toast.out{opacity:0;transform:translateX(20px);transition:opacity .3s,transform .3s}
+#ackdlg{max-width:min(640px,calc(100vw - 32px));width:100%;max-height:85vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:8px;padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+#ackdlg::backdrop{background:rgba(10,20,26,.55)}
+#ackdlg h2{margin:0 0 4px;font-size:18px}
+#ackdlg ul{list-style:none;margin:10px 0;padding:0;max-height:50vh;overflow:auto}
+#ackdlg li{border:1px solid var(--line);border-left:4px solid #c62828;border-radius:5px;padding:8px 10px;margin:6px 0;font-size:14px;line-height:1.4}
+#ackdlg li.al{border-left-color:#7f0000;background:rgba(198,40,40,.08)}
+#ackdlg li label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+#ackdlg li input,#ackdlg .ackall input{flex:none;width:18px;height:18px;margin-top:1px}
+#ackdlg .ackall{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;cursor:pointer}
+#ackdlg .ackfoot{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+#ackdlg #ackcount{margin-right:auto;color:var(--mute);font-size:13px}
+#ackdlg button:disabled{opacity:.45;cursor:not-allowed}
 @keyframes toastin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
 .chartbox{background:var(--sea);border:1px solid var(--line);border-radius:8px;padding:6px}
@@ -272,6 +284,13 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
 </aside>
 </main>
 <div id="toasts" aria-live="polite"></div>
+<dialog id="ackdlg" aria-labelledby="ackhead">
+ <h2 id="ackhead">Warnings to acknowledge</h2>
+ <p class="sub">Tick each one to confirm you have read it and meant it, before the mission file is made.</p>
+ <label class="ackall"><input type="checkbox" id="ackall"> Acknowledge all</label>
+ <ul id="acklist"></ul>
+ <div class="ackfoot"><span id="ackcount"></span><button id="ackcancel" type="button">Cancel</button><button id="ackgo" class="pri" type="button" disabled>Save</button></div>
+</dialog>
 <div class="wrap">
 
 <section id="save">
@@ -1085,7 +1104,7 @@ function moreAlarms(m,o,phases,mds,rated,note){
   return out;
 }
 function renderAlarm(m){
-  const al=alarms(m,opts()), box=$("alarm"), was=!box.hidden;
+  const al=alarms(m,opts()), box=$("alarm"), was=!box.hidden; lastAlarms=al;
   box.hidden=!al.length;
   $("alarmbody").innerHTML=al.map(x=>`<div class="one"><h2>&#9888; ${esc(x.title)}</h2><ul>${x.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul><p>${esc(x.why)}</p></div>`).join("");
   if(al.length&&!was){box.classList.remove("pulse");void box.offsetWidth;box.classList.add("pulse");}
@@ -1107,7 +1126,7 @@ function rerun(){
   lastChange="";
 }
 /* warnings pop up as toasts when they first appear */
-let shownWarn=new Set();
+let shownWarn=new Set(), lastAlarms=[];
 function toast(msg,note){
   const box=$("toasts"); if(!box) return;
   const t=document.createElement("div"); t.className="toast"+(note?" nt":""); t.setAttribute("role","status");
@@ -1401,6 +1420,27 @@ function renderSave(){
   $("savebtn").textContent=n?`Save as new mission file (${n} change${n>1?"s":""})`:"Save as new mission file";
   if($("preview").closest("details").open) $("preview").value=buildFile();
 }
+/* every current alarm and warning must be ticked before the file is saved or copied */
+function acknowledge(action,go){
+  const al=lastAlarms||[], ws=[...shownWarn];
+  if(!al.length&&!ws.length){go();return;}
+  const dlg=$("ackdlg");
+  const item=(cls,html)=>`<li class="${cls}"><label><input type="checkbox" class="ackbox"><span>${html}</span></label></li>`;
+  $("acklist").innerHTML=al.map(a=>item("al",`<b>ALARM: ${esc(a.title)}</b>${a.items.length?` (${esc(a.items.join("; "))})`:""}. ${esc(a.why)}`)).join("")
+    +ws.map(w=>item("w",esc(w))).join("");
+  const n=al.length+ws.length;
+  const cnt=(k,w)=>k?`${k} ${w}${k>1?"s":""}`:"";
+  $("ackhead").textContent=[cnt(al.length,"alarm"),cnt(ws.length,"warning")].filter(Boolean).join(" and ")+" to acknowledge";
+  $("ackgo").textContent=action;
+  const boxes=[...dlg.querySelectorAll(".ackbox")], all=$("ackall");
+  const sync=()=>{const k=boxes.filter(b=>b.checked).length; $("ackgo").disabled=k<n; all.checked=k===n; $("ackcount").textContent=`${k} of ${n} acknowledged`;};
+  boxes.forEach(b=>b.onchange=sync);
+  all.checked=false; all.onchange=()=>{boxes.forEach(b=>b.checked=all.checked);sync();};
+  sync();
+  $("ackgo").onclick=()=>{dlg.close();go();};
+  $("ackcancel").onclick=()=>dlg.close();
+  dlg.showModal();
+}
 function saveFile(){
   let name=$("newname").value.trim().replace(/[\\/:*?"<>|]+/g,"_");
   if(!name){$("status").textContent="Give the new file a name first.";return;}
@@ -1451,12 +1491,13 @@ function start(snap){
   $("q").addEventListener("input",renderParams); $("show").addEventListener("change",renderParams);
   $("resetall").addEventListener("click",()=>{S.edits={};lastChange="all changes undone";renderParams();renderQuick();rerun();});
   $("newname").addEventListener("input",()=>{$("newname").dataset.touched="1";});
-  $("savebtn").addEventListener("click",saveFile);
-  $("copybtn").addEventListener("click",async()=>{
+  $("savebtn").addEventListener("click",()=>acknowledge("Save the mission file",saveFile));
+  $("copybtn").addEventListener("click",()=>acknowledge("Copy the mission text",copyText));
+  async function copyText(){
     const t=buildFile();
     try{await navigator.clipboard.writeText(t);$("status").innerHTML=`<span class="ok">Copied</span> the new mission file text.`;}
     catch(e){const p=$("preview");p.closest("details").open=true;p.value=t;p.select();$("status").textContent="Copy was blocked: the text is selected in the preview below, press Ctrl+C.";}
-  });
+  }
   $("preview").closest("details").addEventListener("toggle",e=>{if(e.target.open) $("preview").value=buildFile();});
   const hot=window.claude&&window.claude.hot;
   if(hot&&hot.snapshot) hot.snapshot(()=>({text:S.text,name:S.name,edits:S.edits,opts:S.opts}));
