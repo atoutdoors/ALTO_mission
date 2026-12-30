@@ -191,6 +191,17 @@ header .btn.pri{background:#1d86a3;border-color:#1d86a3;color:#fff!important}
 header .btn.pri:hover{filter:brightness(1.1)}
 header summary{color:#8fd3e2}
 header :focus-visible{outline-color:#fff}
+/* compact header */
+header{padding:12px 0 10px}
+header .eyebrow{font-size:10px;margin:0 0 2px}
+header h1{font-size:clamp(20px,2vw,24px);margin:0 0 2px}
+header .sub{font-size:13px;margin:0 0 8px;line-height:1.4}
+header code{font-size:12px}
+header .bar{gap:8px;margin:0}
+header button,header .btn{min-height:34px;padding:5px 14px;font-size:14px}
+header .mname{font-size:14px}
+header details{margin-top:6px}header summary{min-height:24px;font-size:13px}
+@media(max-width:600px){header{padding:10px 0 8px}header .sub{display:none}}
 button,.btn{border-radius:4px;font-size:14px;font-weight:500;background:var(--card)}
 button:hover,.btn:hover{border-color:var(--blue);background:var(--bg)}
 button.pri,.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
