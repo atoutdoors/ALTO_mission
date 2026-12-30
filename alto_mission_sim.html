@@ -201,7 +201,15 @@ header .bar{gap:8px;margin:0}
 header button,header .btn{min-height:34px;padding:5px 14px;font-size:14px}
 header .mname{font-size:14px}
 header details{margin-top:6px}header summary{min-height:24px;font-size:13px}
-@media(max-width:600px){header{padding:10px 0 8px}header .sub{display:none}}
+/* one-row header: title, buttons and paste link side by side */
+header{padding:8px 0}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+header .eyebrow,header .sub{display:none}
+header h1{font-size:20px;margin:0;white-space:nowrap}
+header button,header .btn{min-height:30px;padding:3px 12px;font-size:13px}
+header .mname{font-size:13px}
+header details{margin:0}header details[open]{flex-basis:100%}
+@media(max-width:600px){header h1{font-size:18px}}
 button,.btn{border-radius:4px;font-size:14px;font-weight:500;background:var(--card)}
 button:hover,.btn:hover{border-color:var(--blue);background:var(--bg)}
 button.pri,.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
