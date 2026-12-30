@@ -73,7 +73,8 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .switch .knob{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:16px;background:var(--accent);transition:transform .25s ease}
 .switch input#type-alamo:checked ~ label[for="type-alamo"],
 .switch input#type-alto:checked ~ label[for="type-alto"]{color:#fff}
-.switch input#type-alto:checked ~ .knob{transform:translateX(100%)}
+.switch input#type-alto:checked ~ .knob,.switch input#model-learn:checked ~ .knob{transform:translateX(100%)}
+.switch input#model-std:checked ~ label[for="model-std"],.switch input#model-learn:checked ~ label[for="model-learn"]{color:#fff}
 .switch input:focus-visible ~ .knob{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 <header class="top">
@@ -91,6 +92,13 @@ h1,h2,h3{text-wrap:balance;margin:0}
     <label for="type-alamo">ALAMO</label>
     <label for="type-alto">ALTO</label>
   </div>
+    <div class="switch model-sw" role="radiogroup" aria-label="Model: standard or learned from previous floats" title="Standard model, or the model corrected with outcomes saved in the float log">
+      <input type="radio" name="model" id="model-std" value="std" checked>
+      <input type="radio" name="model" id="model-learn" value="learn">
+      <span class="knob"></span>
+      <label for="model-std">STANDARD</label>
+      <label for="model-learn">LEARNED</label>
+    </div>
     <button type="button" class="print-sheet toplink" style="background:transparent;border:1px solid currentColor;border-radius:4px;padding:4px 10px;font:inherit;cursor:pointer;color:inherit">Print ballast sheet</button>
     <a class="toplink" href="#method-sources">Method and sources</a>
   </div>
@@ -253,6 +261,26 @@ th.m,td.m{color:var(--mod)}
       </div>
       <div class="btns"><button type="button" id="oil-target">Set to hold target</button><button type="button" id="oil-surface">Set to hover at surface</button></div>
     </section>
+    <section class="card" id="logcard">
+      <h2>Float log (Excel)</h2>
+      <p class="notes" style="margin:0 0 8px">Save this float's inputs and predictions to an Excel log. Later, add what actually happened so the model can be checked and adjusted.</p>
+      <div class="btns"><button type="button" id="lg-open">Open existing log</button><button type="button" id="lg-new">Create new log</button><button type="button" id="lg-reconnect" hidden>Reconnect to last log</button></div>
+      <div id="lg-learn" class="notes" style="margin:0 0 6px"></div>
+      <div id="lg-status" class="notes" style="margin:6px 0 8px" role="status">No log file connected. Saves will download an .xlsx.</div>
+      <div class="btns"><button type="button" id="lg-save" style="font-weight:600">Save float</button><button type="button" id="lg-dl">Download log (.xlsx)</button></div>
+      <input id="lg-file" type="file" accept=".xlsx" hidden>
+      <h3 class="sub">Outcome after ballasting</h3>
+      <div class="fld"><label for="oc-dry">Measured dry weight</label><span class="inp"><input id="oc-dry" type="number" step="0.1"><i>g</i></span></div>
+      <div class="fld"><label for="oc-wet">Measured wet weight</label><span class="inp"><input id="oc-wet" type="number" step="0.1"><i>g</i></span><small>Tank weighing after the change, bladder retracted.</small></div>
+      <div class="fld"><label for="oc-p">Float settled at</label><span class="inp"><input id="oc-p" type="number" step="1"><i>dbar</i></span></div>
+      <div class="fld"><label for="oc-oil">with oil of</label><span class="inp"><input id="oc-oil" type="number" step="0.1"><i>mL</i></span></div>
+      <div class="fld"><label for="oc-res">Surface reserve seen</label><span class="inp"><input id="oc-res" type="number" step="1"><i>g</i></span><small>Optional. From a surface test with a full bladder.</small></div>
+      <div class="fld" style="grid-template-columns:1fr"><label for="oc-note">Notes</label><textarea id="oc-note" rows="2" style="width:100%;font:inherit;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></textarea></div>
+      <div class="btns"><button type="button" id="oc-save">Save outcome to selected entry</button></div>
+      <div id="lg-sel" class="notes" style="margin:6px 0" role="status"></div>
+      <h3 class="sub">Saved entries</h3>
+      <div id="lg-list" class="lglist"></div>
+    </section>
     <section class="card" style="border-top:1px solid var(--line)">
       <button type="button" class="print-sheet" style="width:100%;padding:10px;font-weight:600">Print ballast sheet (save as PDF)</button>
       <p class="notes" style="margin:8px 0 0">Opens your browser's print dialog with a one-page ballast sheet built from everything entered here. Choose "Save as PDF" as the printer.</p>
@@ -260,6 +288,7 @@ th.m,td.m{color:var(--mod)}
   </aside>
 
   <main class="main">
+    <div id="learn-banner" class="notes" hidden style="border:1px solid var(--mod);border-left:4px solid var(--mod);border-radius:6px;padding:8px 12px;background:var(--panel)"></div>
     <div class="tiles" id="tiles"></div>
 
     <section class="card">
@@ -460,6 +489,7 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
   <h2>Checks that were run</h2>
   <ul>
     <li><b>Volume from weighing.</b> The tank calculator uses V = (dry weight &minus; wet weight) / tank water density, the same method as the #9291 ballast note. For #9291 (8508.1 g dry, 145 g wet, 25.272 &deg;C, 28.127 PSU) it gives 8214.6 mL, matching the note's 8215 cc. The optional air-buoyancy correction adds about 8.6 g to the mass and 8.4 mL to the volume on that float. It is off by default so the numbers match the note.</li>
+    <li><b>Float log and learned model.</b> Saving a float writes its inputs and predictions to an Excel log (sheet "Floats"). After ballasting, the measured wet weight, the depth the float settled at and the oil it had are added. For each outcome the page works out how much the hull compressibility would have to change for the standard model to balance at the observed depth: &Delta;k = B<sub>model</sub>(P<sub>obs</sub>, oil) / (&rho; V<sub>0</sub> P<sub>obs</sub> (1 + &alpha;&Delta;T)), using the standard, uncorrected model so corrections never feed back on themselves. The LEARNED switch adds the median &Delta;k of the logged outcomes of the same float type (limited to &plusmn;1.0&times;10<sup>-6</sup>/dbar) to the hull compressibility. Outcomes shallower than 100 dbar are ignored because the correction is poorly constrained there. This is a single-parameter calibration: it absorbs every error in the profile, the float volume and the hull into one number, so check it against several floats before relying on it. The ballast sheet states which model was used.</li>
     <li><b>Random test against independent code.</b> 300 random floats (7 to 28 kg, 7 to 30 L, hull compressibility 2 to 4e-6 per dbar, 0 to 30 L of foam, three profiles) were run through the page's model and through a separate numpy and seawater-package calculation. Surface reserve agreed to 0.13 g, net buoyancy at 500 dbar to 0.03 g and the equilibrium depth to 0.14 dbar. The small differences come from the temperature scale (IPTS-68 vs ITS-90) used by the seawater package. In 91 of the 300 cases the float never stopped within 6000 dbar, and both calculations agreed on that.</li>
     <li><b>Density.</b> The implementation gives 1027.67547 and 1023.34306 kg/m&sup3; at 0 dbar for S = 35 and T = 5 and 25 &deg;C, and 1069.48914 and 1062.53817 kg/m&sup3; at 10,000 dbar. These match the UNESCO check values as I recall them from Fofonoff and Millard (1983). I did not retrieve that document in this session, so please confirm against it if the exact numbers matter.</li>
     <li><b>Two implementations.</b> Without foam, the Python script and the web page agree on the #9291 example: 301.04 g reserve, 95.9 mL to hover, 75.3 mL to hold 500 dbar, and a 1188.8 dbar equilibrium at the 8440 g target mass.</li>
@@ -513,6 +543,12 @@ body{font-size:14px;-webkit-font-smoothing:antialiased}
 .top h1{font-size:22px;font-weight:600;letter-spacing:-.015em;color:#fff}
 .top p{color:#b9c9d3;font-size:13px;margin:4px 0 0}
 .top-r{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.lglist table{width:100%;border-collapse:collapse;font-size:11.5px}
+.lglist td,.lglist th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.lglist th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.lglist td.n{text-align:right;font-variant-numeric:tabular-nums}
+.lglist tr.sel td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.lglist button{padding:2px 8px;font-size:11px}
 .serial{display:flex;flex-direction:column;gap:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#d7e6ee}
 .serial input{font:600 15px var(--font-mono);letter-spacing:0;text-transform:none;width:150px;padding:6px 10px;border-radius:5px;border:1px solid rgba(215,230,238,.45);background:rgba(255,255,255,.08);color:#fff}
 .serial input::placeholder{color:rgba(215,230,238,.5);font-weight:400}
@@ -574,6 +610,7 @@ button:hover{background:var(--bg)}
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 #ballast-sheet{display:none}
 @media print{
@@ -705,6 +742,7 @@ function analyse(fl,g,targetP,diamM){
     alto:{mass:18900,vol:18300,tref:20,bladder:700,khull:2.42,ahull:8.74,diam:"",target:500,dmRange:600,dvRange:600,fmRange:1000}
   };
   var grid=null, profLabel="", ftype="alamo", calc=null;
+  var learn={on:false,dk:0,n:0,lo:0,hi:0,clamped:false};
   /* ESS BZ-24 syntactic foam, from the ESS technical data sheet (ESS260608). */
   var FOAM={dens:390, kf:6.6e-6, serviceDbar:2040, crushDbar:3200, blockMl:26047, gain:0.01};
 
@@ -731,7 +769,7 @@ function analyse(fl,g,targetP,diamM){
   }
 
   function num(id,def){var v=parseFloat($(id).value);return isFinite(v)?v:def;}
-  function readFloat(dm,dv,fm){
+  function readFloat(dm,dv,fm,raw){
     fm=fm||0;
     var wet=$("fm-wet").checked?1+FOAM.gain:1;
     return {
@@ -740,7 +778,7 @@ function analyse(fl,g,targetP,diamM){
       V0:(num("vol",0)+dv)*1e-6,
       Vb:num("bladder",0)*1e-6,
       Tref:num("tref",20),
-      kh:num("khull",0)*1e-6,
+      kh:(num("khull",0)+(learn.on&&!raw?learn.dk:0))*1e-6,
       ah:num("ahull",0)*1e-5
     };
   }
@@ -976,7 +1014,7 @@ function analyse(fl,g,targetP,diamM){
     $("oil-n").value=o.toFixed(1);$("oil").value=o;
     render();
   }
-  document.querySelectorAll('input[name="ftype"]').forEach(function(r){r.addEventListener("change",function(){if(r.checked)applyPreset(r.value);});});
+  document.querySelectorAll('input[name="ftype"]').forEach(function(r){r.addEventListener("change",function(){if(r.checked){ftype=r.value;if(typeof computeLearn==="function")computeLearn();applyPreset(r.value);}});});
 
   $("prof").addEventListener("change",function(){
     if($("prof").value!=="upload")loadExample($("prof").value);
@@ -1015,7 +1053,7 @@ function analyse(fl,g,targetP,diamM){
     var changed=(dm!==0||dv!==0||fm>0);
     function row(l,a,b,u){return '<tr><td>'+l+'</td><td class="n">'+a+'</td>'+(changed?'<td class="n">'+b+'</td>':'')+'<td>'+(u||"")+'</td></tr>';}
     var h='<h1>Ballast sheet: '+typ+(id?' #'+esc(id):'')+'</h1>';
-    h+='<div class="meta">Printed '+new Date().toLocaleString()+' &middot; Float buoyancy explorer, EOS-80 seawater, profile: '+esc(prof)+'</div>';
+    h+='<div class="meta">Printed '+new Date().toLocaleString()+' &middot; Float buoyancy explorer, EOS-80 seawater, profile: '+esc(prof)+' &middot; Model: '+(learn.on?'learned (hull compressibility '+(num("khull",0)+learn.dk).toFixed(2)+'&times;10<sup>-6</sup>/dbar from '+learn.n+' logged outcomes)':'standard')+'</div>';
 
     h+='<h2>Float as entered</h2><table><tr><th>Quantity</th><th class="n">Value</th><th>Note</th></tr>';
     var vcT=parseFloat($("vc-t").value), vcS=parseFloat($("vc-s").value), vcD=parseFloat($("vc-dry").value), vcW=parseFloat($("vc-wet").value);
@@ -1081,6 +1119,217 @@ function analyse(fl,g,targetP,diamM){
     window.print();
   }
   document.querySelectorAll(".print-sheet").forEach(function(b){b.addEventListener("click",printSheet);});
+
+  /* ---- float log: save to an Excel file, reload earlier entries, record outcomes ---- */
+  var MODEL_VERSION="explorer 2026-12-30";
+  var LOGCOLS=["ID","Saved","Serial","Type","Profile","Target_dbar","Dry_g","Wet_g","Tank_T_C","Tank_S_PSU","Tank_density_kgm3","Air_correction",
+    "Mass_g","Volume_mL","Tref_C","Bladder_mL","Khull_1e-6_per_dbar","Ahull_1e-5_per_K",
+    "Added_mass_g","Added_volume_mL","Foam_mL","Foam_water_uptake","Oil_mL",
+    "Base_reserve_g","Base_oil_to_hover_mL","Base_net_at_target_g","Base_oil_to_hold_mL","Base_max_depth_dbar",
+    "Mod_reserve_g","Mod_oil_to_hover_mL","Mod_net_at_target_g","Mod_oil_to_hold_mL","Mod_max_depth_dbar",
+    "Expected_dry_g","Expected_wet_g","Expected_volume_mL",
+    "Meas_dry_g","Meas_wet_g","Wet_error_g","Observed_settle_dbar","Observed_oil_mL","Model_settle_at_obs_oil_dbar","Settle_error_dbar",
+    "Observed_reserve_g","Reserve_error_g","Khull_correction_1e-6","Outcome_notes","Outcome_date","Model_mode","Learned_dk_1e-6","Learned_n","Model_version"];
+  var logRows=[], logHandle=null, logName="", selId=null, lgBusy=false;
+  var lgStatus=function(t,bad){var e=$("lg-status");e.textContent=t;e.style.color=bad?"var(--bad)":"";};
+  function nz(x){return (x===null||x===undefined||!isFinite(x))?"":Math.round(x*1000)/1000;}
+  function snapshot(){
+    var dm=num("dm-n",0), dv=num("dv-n",0), fm=Math.max(0,num("fm-n",0)), oil=num("oil-n",0), target=num("target",500), diamM=num("diam",0)/1000;
+    var base=readFloat(0,0,0), mod=readFloat(dm,dv,fm);
+    var A=analyse(base,grid,target,diamM), B=analyse(mod,grid,target,diamM);
+    var r={ID:"F"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), Saved:new Date().toISOString(),
+      Serial:$("fid").value.trim(), Type:ftype==="alto"?"ALTO":"ALAMO", Profile:$("prof").value, Target_dbar:target,
+      Dry_g:nz(parseFloat($("vc-dry").value)), Wet_g:nz(parseFloat($("vc-wet").value)), Tank_T_C:nz(parseFloat($("vc-t").value)), Tank_S_PSU:nz(parseFloat($("vc-s").value)),
+      Tank_density_kgm3:vcRes?nz(vcRes.rho):"", Air_correction:$("vc-air").checked?"yes":"no",
+      Mass_g:num("mass",0), Volume_mL:num("vol",0), Tref_C:num("tref",20), Bladder_mL:num("bladder",0),
+      "Khull_1e-6_per_dbar":num("khull",0), "Ahull_1e-5_per_K":num("ahull",0),
+      Added_mass_g:dm, Added_volume_mL:dv, Foam_mL:fm, Foam_water_uptake:$("fm-wet").checked?"yes":"no", Oil_mL:oil,
+      Base_reserve_g:nz(A.reserveG), Base_oil_to_hover_mL:nz(A.oilSurface), Base_net_at_target_g:nz(A.netTargetG), Base_oil_to_hold_mL:nz(A.oilTarget), Base_max_depth_dbar:nz(A.maxDepthP),
+      Mod_reserve_g:nz(B.reserveG), Mod_oil_to_hover_mL:nz(B.oilSurface), Mod_net_at_target_g:nz(B.netTargetG), Mod_oil_to_hold_mL:nz(B.oilTarget), Mod_max_depth_dbar:nz(B.maxDepthP),
+      Model_mode:learn.on?"learned":"standard", "Learned_dk_1e-6":learn.on?nz(learn.dk):"", Learned_n:learn.on?learn.n:"",
+      Model_version:MODEL_VERSION};
+    var Tt=isFinite(parseFloat($("vc-t").value))?parseFloat($("vc-t").value):mod.Tref;
+    var Vt=(mod.V0*(1+mod.ah*(Tt-mod.Tref))+mod.Vf)*1e6, m=(mod.m+mod.mf)*1000;
+    r.Expected_dry_g=nz(m); r.Expected_volume_mL=nz(Vt);
+    r.Expected_wet_g=vcRes?nz(m-vcRes.rho*Vt/1000):"";
+    LOGCOLS.forEach(function(c){if(r[c]===undefined)r[c]="";});
+    return r;
+  }
+  function logSheetBytes(){
+    var ws=XLSX.utils.json_to_sheet(logRows,{header:LOGCOLS});
+    ws["!cols"]=LOGCOLS.map(function(c){return {wch:Math.max(10,Math.min(26,c.length+2))};});
+    ws["!freeze"]={xSplit:3,ySplit:1}; ws["!autofilter"]={ref:ws["!ref"]};
+    var rd=XLSX.utils.aoa_to_sheet([
+      ["Float log written by the Float buoyancy explorer ("+MODEL_VERSION+")"],[""],
+      ["Each row is one saved calculation. Base_* is the float as entered, Mod_* includes the added mass, volume and foam."],
+      ["Expected_wet_g is the predicted tank wet weight after the changes. Wet_error_g = Meas_wet_g - Expected_wet_g."],
+      ["Settle_error_dbar = Observed_settle_dbar - Model_settle_at_obs_oil_dbar (positive means the float settled deeper than the model said)."],
+      ["Fill the Meas_*, Observed_* and Outcome_notes columns after ballasting, either here or in the page (Outcome after ballasting)."],
+      ["Do not rename the column headers or the Floats sheet: the page reads them back."]]);
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Floats"); XLSX.utils.book_append_sheet(wb,rd,"Read me");
+    return XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  }
+  function parseLog(buf){
+    var wb=XLSX.read(buf,{type:"array"}), ws=wb.Sheets["Floats"]||wb.Sheets[wb.SheetNames[0]];
+    var rows=XLSX.utils.sheet_to_json(ws,{defval:""}); 
+    return rows.filter(function(r){return r.ID;});
+  }
+  function downloadLog(){
+    var b=new Blob([logSheetBytes()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=logName||"float_log.xlsx"; document.body.appendChild(a); a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+  }
+  async function writeLog(){
+    if(!logHandle){downloadLog();return "downloaded";}
+    var w=await logHandle.createWritable(); await w.write(logSheetBytes()); await w.close(); return "saved to "+logName;
+  }
+  async function refreshFromFile(){
+    if(!logHandle)return;
+    var f=await logHandle.getFile(); var buf=await f.arrayBuffer();
+    logRows=buf.byteLength?parseLog(buf):[];
+  }
+  /* remember the file handle between visits (browsers that allow it) */
+  function idb(fn){return new Promise(function(res,rej){var q=indexedDB.open("float-log",1);q.onupgradeneeded=function(){q.result.createObjectStore("h");};q.onerror=function(){rej(q.error);};q.onsuccess=function(){try{var st=q.result.transaction("h","readwrite").objectStore("h");var r=fn(st);r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};}catch(e){rej(e);}};});}
+  async function rememberHandle(){try{await idb(function(st){return st.put(logHandle,"last");});}catch(e){}}
+  async function connect(h){
+    logHandle=h; logName=h.name;
+    var perm=await h.requestPermission({mode:"readwrite"}); if(perm!=="granted")throw new Error("Permission to edit the file was not given.");
+    await refreshFromFile(); await rememberHandle();
+    $("lg-reconnect").hidden=true;
+    lgStatus("Connected to "+logName+" ("+logRows.length+" saved "+(logRows.length===1?"entry":"entries")+"). Saves are written straight to this file.");
+    renderLog();
+  }
+  var XLSXTYPE={description:"Excel workbook",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}};
+  async function openLog(create){
+    try{
+      if(window.showOpenFilePicker){
+        if(create){var h=await window.showSaveFilePicker({suggestedName:"float_log.xlsx",types:[XLSXTYPE]}); logRows=[]; await connect(h); await writeLog();}
+        else {var hs=await window.showOpenFilePicker({types:[XLSXTYPE]}); await connect(hs[0]);}
+        return;
+      }
+    }catch(e){ if(e&&e.name==="AbortError")return; lgStatus("Could not use that file directly ("+(e.message||e)+"). "+(create?"Saves will download an .xlsx instead.":"Pick the file in the next dialog; saves will download an updated copy."),true); if(create){logHandle=null;return;} }
+    if(create){logHandle=null;logRows=[];logName="float_log.xlsx";lgStatus("This browser can't write to a chosen file, so Save float downloads an .xlsx each time. Open the downloaded log again next time to keep adding to it.");renderLog();return;}
+    $("lg-file").click();
+  }
+  function renderLog(){
+    computeLearn();
+    var rows=logRows.slice().reverse(), sid=$("fid").value.trim();
+    var show=sid?rows.filter(function(r){return String(r.Serial)===sid;}):rows;
+    var note=sid?"for serial "+sid:"all floats";
+    var h='';
+    if(!show.length){$("lg-list").innerHTML='<p class="notes">No saved entries '+note+' yet.</p>';updSel();return;}
+    h='<table><tr><th>Saved</th><th>Serial</th><th class="n">Wet exp.</th><th class="n">Wet meas.</th><th></th></tr>';
+    show.slice(0,10).forEach(function(r){
+      h+='<tr'+(r.ID===selId?' class="sel"':'')+'><td>'+esc(String(r.Saved).slice(0,10))+'</td><td>'+esc(r.Serial)+'</td><td class="n">'+esc(r.Expected_wet_g)+'</td><td class="n">'+esc(r.Meas_wet_g)+'</td><td><button type="button" data-id="'+esc(r.ID)+'">Load</button></td></tr>';
+    });
+    h+='</table><p class="notes" style="margin:4px 0 0">Showing the newest '+Math.min(10,show.length)+' of '+show.length+' '+note+'.</p>';
+    $("lg-list").innerHTML=h; updSel();
+  }
+  function updSel(){
+    var r=logRows.filter(function(x){return x.ID===selId})[0];
+    $("lg-sel").textContent=r?("Selected: "+(r.Serial||"no serial")+", saved "+String(r.Saved).slice(0,16).replace("T"," ")+"."):"No entry selected. Save the float or load an entry first.";
+    $("oc-save").disabled=!r;
+  }
+  function setVal(id,v){$(id).value=(v===undefined||v===null)?"":v;}
+  function loadEntry(r){
+    var t=String(r.Type).toLowerCase()==="alto"?"alto":"alamo";
+    $("type-"+t).checked=true; applyPreset(t);
+    setVal("fid",r.Serial);
+    if(r.Profile&&r.Profile!=="upload"){$("prof").value=r.Profile;loadExample(r.Profile);}
+    setVal("mass",r.Mass_g);setVal("vol",r.Volume_mL);setVal("tref",r.Tref_C);setVal("target",r.Target_dbar);
+    setVal("vc-dry",r.Dry_g);setVal("vc-wet",r.Wet_g);setVal("vc-t",r.Tank_T_C);setVal("vc-s",r.Tank_S_PSU);
+    $("vc-r").value=""; $("vc-air").checked=r.Air_correction==="yes";
+    setVal("dm-n",r.Added_mass_g);setVal("dm",r.Added_mass_g);setVal("dv-n",r.Added_volume_mL);setVal("dv",r.Added_volume_mL);
+    setVal("fm-n",r.Foam_mL||0);$("fm-wet").checked=r.Foam_water_uptake==="yes";
+    setVal("oil-n",r.Oil_mL);setVal("oil",r.Oil_mL);
+    setVal("oc-dry",r.Meas_dry_g);setVal("oc-wet",r.Meas_wet_g);setVal("oc-p",r.Observed_settle_dbar);setVal("oc-oil",r.Observed_oil_mL);setVal("oc-res",r.Observed_reserve_g);setVal("oc-note",r.Outcome_notes);
+    selId=r.ID; volCalc(); render(); renderLog();
+  }
+  async function saveFloat(){
+    if(lgBusy||!grid)return; lgBusy=true;
+    try{
+      volCalc();
+      if(logHandle)await refreshFromFile();
+      var r=snapshot(); logRows.push(r); selId=r.ID;
+      var how=await writeLog();
+      lgStatus((how==="downloaded"?"Downloaded ":"Saved ")+(r.Serial?"#"+r.Serial+" ":"")+"("+logRows.length+" "+(logRows.length===1?"entry":"entries")+" in the log"+(how==="downloaded"?", file in your Downloads":", "+how)+").");
+    }catch(e){logRows.pop();lgStatus("Could not save: "+(e.message||e)+(logHandle?" If the file is open in Excel, close it and try again.":""),true);}
+    lgBusy=false; renderLog();
+  }
+  async function saveOutcome(){
+    var r=logRows.filter(function(x){return x.ID===selId})[0]; if(!r||lgBusy)return; lgBusy=true;
+    var keep=Object.assign({},r);
+    try{
+      if(logHandle){await refreshFromFile(); r=logRows.filter(function(x){return x.ID===selId})[0]; if(!r)throw new Error("That entry is no longer in the file.");}
+      var md=parseFloat($("oc-dry").value), mw=parseFloat($("oc-wet").value), op=parseFloat($("oc-p").value), oo=parseFloat($("oc-oil").value), orr=parseFloat($("oc-res").value);
+      r.Meas_dry_g=nz(md); r.Meas_wet_g=nz(mw); r.Observed_settle_dbar=nz(op); r.Observed_oil_mL=nz(oo); r.Observed_reserve_g=nz(orr);
+      r.Wet_error_g=(isFinite(mw)&&r.Expected_wet_g!=="")?nz(mw-r.Expected_wet_g):"";
+      var ms="";
+      if(isFinite(op)&&isFinite(oo)){
+        var mod=readFloat(num("dm-n",0),num("dv-n",0),num("fm-n",0),true), hn=analyse(mod,grid,num("target",500),0).hn, e=equilibrium(hn,grid,oo);
+        ms=e===null?"":nz(e);
+        /* hull compressibility change that would make the standard model balance at the observed depth */
+        var Pi=Math.round(op);
+        if(Pi>=100&&Pi<grid.n&&oo>=0){
+          var Bm=hn[Pi]+grid.rho[Pi]*oo*1e-6, den=grid.rho[Pi]*mod.V0*Pi*(1+mod.ah*(grid.T[Pi]-mod.Tref));
+          r["Khull_correction_1e-6"]=nz(Bm/den*1e6);
+        } else r["Khull_correction_1e-6"]="";
+      } else r["Khull_correction_1e-6"]="";
+      r.Model_settle_at_obs_oil_dbar=ms; r.Settle_error_dbar=(ms!==""&&isFinite(op))?nz(op-ms):"";
+      r.Reserve_error_g=(isFinite(orr)&&r.Mod_reserve_g!=="")?nz(orr-r.Mod_reserve_g):"";
+      r.Outcome_notes=$("oc-note").value.trim(); r.Outcome_date=new Date().toISOString();
+      var how=await writeLog();
+      lgStatus("Outcome "+(how==="downloaded"?"added; updated log downloaded.":"saved ("+how+")."));
+    }catch(e){Object.assign(r||{},keep);lgStatus("Could not save the outcome: "+(e.message||e),true);}
+    lgBusy=false; renderLog();
+  }
+
+  /* ---- learned correction: median hull-compressibility offset from logged outcomes of the same float type ---- */
+  var LEARN_LIMIT=1.0;   /* x1e-6 per dbar */
+  function computeLearn(){
+    var typ=ftype==="alto"?"ALTO":"ALAMO";
+    var v=logRows.filter(function(r){return String(r.Type)===typ&&r["Khull_correction_1e-6"]!==""&&isFinite(parseFloat(r["Khull_correction_1e-6"]));}).map(function(r){return parseFloat(r["Khull_correction_1e-6"]);}).sort(function(a,b){return a-b;});
+    learn.n=v.length;
+    if(!v.length){learn.dk=0;learn.lo=learn.hi=0;learn.clamped=false;}
+    else{
+      var med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;
+      learn.clamped=Math.abs(med)>LEARN_LIMIT; learn.dk=Math.max(-LEARN_LIMIT,Math.min(LEARN_LIMIT,med));
+      learn.lo=v[0];learn.hi=v[v.length-1];
+    }
+    if(learn.n===0&&learn.on){learn.on=false;$("model-std").checked=true;}
+    updLearnUI();
+  }
+  function updLearnUI(){
+    var b=$("learn-banner"), typ=ftype==="alto"?"ALTO":"ALAMO", k0=num("khull",0);
+    if(learn.on){
+      b.hidden=false;
+      b.innerHTML='<b>Learned model on.</b> Hull compressibility for '+typ+' is '+k0.toFixed(2)+(learn.dk>=0?' + ':' &minus; ')+Math.abs(learn.dk).toFixed(2)+' = '+(k0+learn.dk).toFixed(2)+'&times;10<sup>-6</sup>/dbar, the median of '+learn.n+' logged outcome'+(learn.n===1?'':'s')+' (range '+learn.lo.toFixed(2)+' to '+learn.hi.toFixed(2)+')'+(learn.clamped?', limited to &plusmn;'+LEARN_LIMIT:'')+'. All predictions below use it. '+(learn.n<3?'<b>Only '+learn.n+' outcome'+(learn.n===1?'':'s')+' so far: treat this with caution.</b>':'');
+    } else b.hidden=true;
+    var st=$("lg-learn"); if(st){st.textContent=learn.n?("Logged outcomes usable for the "+typ+" correction: "+learn.n+" (median change "+(learn.dk>=0?"+":"")+learn.dk.toFixed(2)+"\u00d710\u207b\u2076/dbar)."):("No logged outcomes with a settle depth and oil for "+typ+" yet, so the learned model is not available.");}
+  }
+  document.querySelectorAll('input[name="model"]').forEach(function(r){r.addEventListener("change",function(){
+    if(!r.checked)return;
+    if(r.value==="learn"){
+      computeLearn();
+      if(learn.n===0){$("model-std").checked=true;learn.on=false;lgStatus("The learned model needs logged outcomes: save a float, then add the settle depth and oil under Outcome after ballasting.",true);updLearnUI();return;}
+      learn.on=true;
+    } else learn.on=false;
+    updLearnUI(); render();
+  });});
+  $("lg-open").addEventListener("click",function(){openLog(false);});
+  $("lg-new").addEventListener("click",function(){openLog(true);});
+  $("lg-save").addEventListener("click",saveFloat);
+  $("lg-dl").addEventListener("click",function(){downloadLog();});
+  $("oc-save").addEventListener("click",saveOutcome);
+  $("lg-list").addEventListener("click",function(ev){var b=ev.target.closest("button[data-id]");if(!b)return;var r=logRows.filter(function(x){return x.ID===b.getAttribute("data-id")})[0];if(r)loadEntry(r);});
+  $("fid").addEventListener("input",renderLog);
+  $("lg-file").addEventListener("change",function(){
+    var f=$("lg-file").files[0]; if(!f)return; var rd=new FileReader();
+    rd.onload=function(){try{logRows=parseLog(rd.result);logHandle=null;logName=f.name;lgStatus("Loaded "+f.name+" ("+logRows.length+" entries). This browser can't write to it directly, so each save downloads an updated copy: replace the old file with it.");renderLog();}catch(e){lgStatus("Could not read that file: "+(e.message||e),true);}};
+    rd.readAsArrayBuffer(f); $("lg-file").value="";
+  });
+  (async function(){ try{ if(!window.showOpenFilePicker||!window.indexedDB)return; var h=await idb(function(st){return st.get("last");}); if(h){$("lg-reconnect").hidden=false; $("lg-reconnect").textContent="Reconnect to "+h.name; $("lg-reconnect").onclick=async function(){try{await connect(h);}catch(e){lgStatus(e.message||String(e),true);}};}}catch(e){} })();
+  renderLog();
   $("dm-fit").addEventListener("click",function(){
     var a=analyse(readFloat(0,num("dv-n",0),num("fm-n",0)),grid,num("target",500),num("diam",0)/1000);
     var d=Math.round(a.netTargetG*10)/10;
