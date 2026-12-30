@@ -489,7 +489,8 @@ B<sub>foam</sub> = &rho;(S,T,P) &middot; V<sub>foam</sub> &minus; m<sub>foam</su
   <h2>Checks that were run</h2>
   <ul>
     <li><b>Volume from weighing.</b> The tank calculator uses V = (dry weight &minus; wet weight) / tank water density, the same method as the #9291 ballast note. For #9291 (8508.1 g dry, 145 g wet, 25.272 &deg;C, 28.127 PSU) it gives 8214.6 mL, matching the note's 8215 cc. The optional air-buoyancy correction adds about 8.6 g to the mass and 8.4 mL to the volume on that float. It is off by default so the numbers match the note.</li>
-    <li><b>Float log and learned model.</b> Saving a float writes its inputs and predictions to an Excel log (sheet "Floats"). After ballasting, the measured wet weight, the depth the float settled at and the oil it had are added. For each outcome the page works out how much the hull compressibility would have to change for the standard model to balance at the observed depth: &Delta;k = B<sub>model</sub>(P<sub>obs</sub>, oil) / (&rho; V<sub>0</sub> P<sub>obs</sub> (1 + &alpha;&Delta;T)), using the standard, uncorrected model so corrections never feed back on themselves. The LEARNED switch adds the median &Delta;k of the logged outcomes of the same float type (limited to &plusmn;1.0&times;10<sup>-6</sup>/dbar) to the hull compressibility. Outcomes shallower than 100 dbar are ignored because the correction is poorly constrained there. This is a single-parameter calibration: it absorbs every error in the profile, the float volume and the hull into one number, so check it against several floats before relying on it. The ballast sheet states which model was used.</li>
+    <li><b>Float log.</b> Saving a float writes its inputs, its predictions and any uploaded profile (on the 1 dbar grid) to an Excel log. Outcomes are always compared with the saved entry under the standard model, never with what is on the page or with a learned correction. Net error is e = &minus;B<sub>standard</sub>(P<sub>obs</sub>, oil): the lift in grams missing from the model at the depth where the float was in balance.</li>
+    <li><b>Learned model.</b> LEARNED adds a constant offset in grams to the net buoyancy. If this serial number has outcomes at the same weighing, the offset is the mean of its own errors. Otherwise it is the median over the logged floats of that type, which can only remove a shared bias, not this float's own weighing error. Hull compressibility changes only when one weighed float has outcomes at least 500 dbar apart. It is then fitted by least squares within each such float, and limited to &plusmn;1.0&times;10<sup>-6</sup>/dbar. One depth cannot separate the two: at 500 dbar on an ALAMO, a 1 g error looks the same as 0.24&times;10<sup>-6</sup>/dbar. A wrong temperature and salinity profile also ends up in the offset, so use a measured profile from the deployment. This replaces a first version that put every error into compressibility and got worse away from the observed depth.</li>
     <li><b>Random test against independent code.</b> 300 random floats (7 to 28 kg, 7 to 30 L, hull compressibility 2 to 4e-6 per dbar, 0 to 30 L of foam, three profiles) were run through the page's model and through a separate numpy and seawater-package calculation. Surface reserve agreed to 0.13 g, net buoyancy at 500 dbar to 0.03 g and the equilibrium depth to 0.14 dbar. The small differences come from the temperature scale (IPTS-68 vs ITS-90) used by the seawater package. In 91 of the 300 cases the float never stopped within 6000 dbar, and both calculations agreed on that.</li>
     <li><b>Density.</b> The implementation gives 1027.67547 and 1023.34306 kg/m&sup3; at 0 dbar for S = 35 and T = 5 and 25 &deg;C, and 1069.48914 and 1062.53817 kg/m&sup3; at 10,000 dbar. These match the UNESCO check values as I recall them from Fofonoff and Millard (1983). I did not retrieve that document in this session, so please confirm against it if the exact numbers matter.</li>
     <li><b>Two implementations.</b> Without foam, the Python script and the web page agree on the #9291 example: 301.04 g reserve, 95.9 mL to hover, 75.3 mL to hold 500 dbar, and a 1188.8 dbar equilibrium at the 8440 g target mass.</li>
@@ -698,7 +699,7 @@ function hullNet(fl,g){
   var out=new Float64Array(g.n);
   for(var i=0;i<g.n;i++){
     var V=fl.V0*(1-fl.kh*g.P[i])*(1+fl.ah*(g.T[i]-fl.Tref));
-    out[i]=g.rho[i]*V-fl.m;
+    out[i]=g.rho[i]*V-fl.m+(fl.off||0);   /* off: learned offset, kg, zero in the standard model */
     if(fl.Vf>0)out[i]+=g.rho[i]*fl.Vf*(1-fl.kf*g.P[i])-fl.mf;   /* syntactic foam: own volume, own mass */
   }
   return out;
@@ -742,11 +743,16 @@ function analyse(fl,g,targetP,diamM){
     alto:{mass:18900,vol:18300,tref:20,bladder:700,khull:2.42,ahull:8.74,diam:"",target:500,dmRange:600,dvRange:600,fmRange:1000}
   };
   var grid=null, profLabel="", ftype="alamo", calc=null;
-  var learn={on:false,dk:0,n:0,lo:0,hi:0,clamped:false};
+  var learn={on:false,off:0,dk:0,n:0,floats:0,own:false,lo:0,hi:0,depthFloats:0,clamped:false};
+  var upload=null;   /* {name,P,T,S} of the last uploaded or logged profile */
   /* ESS BZ-24 syntactic foam, from the ESS technical data sheet (ESS260608). */
   var FOAM={dens:390, kf:6.6e-6, serviceDbar:2040, crushDbar:3200, blockMl:26047, gain:0.01};
 
   function setProfile(P,T,S){grid=makeGrid(P,T,S);}
+  function useUpload(name,P,T,S){
+    setProfile(P,T,S); upload={name:name,P:P,T:T,S:S};
+    var opt=$("prof").querySelector('option[value="upload"]'); opt.hidden=false; opt.textContent="Uploaded: "+name; $("prof").value="upload";
+  }
   function loadExample(kind){var e=exampleProfile(kind);setProfile(e.P,e.T,e.S);$("warn").textContent="";}
 
   function parseCSV(text){
@@ -778,6 +784,7 @@ function analyse(fl,g,targetP,diamM){
       V0:(num("vol",0)+dv)*1e-6,
       Vb:num("bladder",0)*1e-6,
       Tref:num("tref",20),
+      off:learn.on&&!raw?learn.off/1000:0,
       kh:(num("khull",0)+(learn.on&&!raw?learn.dk:0))*1e-6,
       ah:num("ahull",0)*1e-5
     };
@@ -792,6 +799,7 @@ function analyse(fl,g,targetP,diamM){
   }
 
   function render(){
+    computeLearn();
     if(!grid)return;
     syncOilRange();
     var dm=num("dm-n",0), dv=num("dv-n",0), fm=Math.max(0,num("fm-n",0)), oil=num("oil-n",0), target=num("target",500);
@@ -1009,15 +1017,17 @@ function analyse(fl,g,targetP,diamM){
     $("dm-n").value=0;$("dm").value=0;$("dv-n").value=0;$("dv").value=0;
     $("fc-depth").value=1000;$("fm-n").value=0;
     $("oil").max=p.bladder;
+    computeLearn();
     var a=analyse(readFloat(0,0),grid,p.target,num("diam",0)/1000);
     var o=Math.max(0,Math.min(p.bladder,a.oilTarget));
     $("oil-n").value=o.toFixed(1);$("oil").value=o;
     render();
   }
-  document.querySelectorAll('input[name="ftype"]').forEach(function(r){r.addEventListener("change",function(){if(r.checked){ftype=r.value;if(typeof computeLearn==="function")computeLearn();applyPreset(r.value);}});});
+  document.querySelectorAll('input[name="ftype"]').forEach(function(r){r.addEventListener("change",function(){if(r.checked)applyPreset(r.value);});});
 
   $("prof").addEventListener("change",function(){
     if($("prof").value!=="upload")loadExample($("prof").value);
+    else if(upload)setProfile(upload.P,upload.T,upload.S);
     render();
   });
   $("csv").addEventListener("change",function(){
@@ -1025,8 +1035,7 @@ function analyse(fl,g,targetP,diamM){
     var rd=new FileReader();
     rd.onload=function(){
       try{
-        var d=parseCSV(String(rd.result)); setProfile(d.P,d.T,d.S);
-        var opt=$("prof").querySelector('option[value="upload"]'); opt.hidden=false; opt.textContent="Uploaded: "+f.name; $("prof").value="upload";
+        var d=parseCSV(String(rd.result)); useUpload(f.name,d.P,d.T,d.S);
         $("warn").textContent=""; render();
       }catch(e){$("warn").textContent=e.message;}
     };
@@ -1053,7 +1062,8 @@ function analyse(fl,g,targetP,diamM){
     var changed=(dm!==0||dv!==0||fm>0);
     function row(l,a,b,u){return '<tr><td>'+l+'</td><td class="n">'+a+'</td>'+(changed?'<td class="n">'+b+'</td>':'')+'<td>'+(u||"")+'</td></tr>';}
     var h='<h1>Ballast sheet: '+typ+(id?' #'+esc(id):'')+'</h1>';
-    h+='<div class="meta">Printed '+new Date().toLocaleString()+' &middot; Float buoyancy explorer, EOS-80 seawater, profile: '+esc(prof)+' &middot; Model: '+(learn.on?'learned (hull compressibility '+(num("khull",0)+learn.dk).toFixed(2)+'&times;10<sup>-6</sup>/dbar from '+learn.n+' logged outcomes)':'standard')+'</div>';
+    h+='<div class="box"><b>Serial number:</b> '+(id?'<span style="font-size:13pt;font-weight:700">'+esc(id)+'</span>':'______________________')+' &nbsp;&nbsp; <b>Type:</b> '+typ+'</div>';
+    h+='<div class="meta">Printed '+new Date().toLocaleString()+' &middot; Float buoyancy explorer, EOS-80 seawater, profile: '+esc(prof)+' &middot; Model: '+(learn.on?'learned ('+esc(learnText())+')':'standard')+'</div>';
 
     h+='<h2>Float as entered</h2><table><tr><th>Quantity</th><th class="n">Value</th><th>Note</th></tr>';
     var vcT=parseFloat($("vc-t").value), vcS=parseFloat($("vc-s").value), vcD=parseFloat($("vc-dry").value), vcW=parseFloat($("vc-wet").value);
@@ -1113,23 +1123,25 @@ function analyse(fl,g,targetP,diamM){
   function printSheet(){
     if(!grid)return;
     try{volCalc();buildSheet();}catch(e){$("warn").textContent="Could not build the ballast sheet: "+e.message;return;}
+    var oldTitle=document.title, sid=$("fid").value.trim().replace(/[^\w.-]+/g,"_");
+    document.title="Ballast sheet "+(ftype==="alto"?"ALTO":"ALAMO")+(sid?" "+sid:"");   /* suggested file name when saving as PDF */
     document.body.classList.add("pb");
-    var done=function(){document.body.classList.remove("pb");window.removeEventListener("afterprint",done);};
+    var done=function(){document.title=oldTitle;document.body.classList.remove("pb");window.removeEventListener("afterprint",done);};
     window.addEventListener("afterprint",done);
     window.print();
   }
   document.querySelectorAll(".print-sheet").forEach(function(b){b.addEventListener("click",printSheet);});
 
   /* ---- float log: save to an Excel file, reload earlier entries, record outcomes ---- */
-  var MODEL_VERSION="explorer 2026-12-30";
-  var LOGCOLS=["ID","Saved","Serial","Type","Profile","Target_dbar","Dry_g","Wet_g","Tank_T_C","Tank_S_PSU","Tank_density_kgm3","Air_correction",
+  var MODEL_VERSION="explorer 2026-12-30 r2";
+  var LOGCOLS=["ID","Saved","Serial","Type","Profile","Profile_name","Profile_ID","Target_dbar","Dry_g","Wet_g","Tank_T_C","Tank_S_PSU","Tank_density_kgm3","Air_correction",
     "Mass_g","Volume_mL","Tref_C","Bladder_mL","Khull_1e-6_per_dbar","Ahull_1e-5_per_K",
     "Added_mass_g","Added_volume_mL","Foam_mL","Foam_water_uptake","Oil_mL",
     "Base_reserve_g","Base_oil_to_hover_mL","Base_net_at_target_g","Base_oil_to_hold_mL","Base_max_depth_dbar",
     "Mod_reserve_g","Mod_oil_to_hover_mL","Mod_net_at_target_g","Mod_oil_to_hold_mL","Mod_max_depth_dbar",
     "Expected_dry_g","Expected_wet_g","Expected_volume_mL",
     "Meas_dry_g","Meas_wet_g","Wet_error_g","Observed_settle_dbar","Observed_oil_mL","Model_settle_at_obs_oil_dbar","Settle_error_dbar",
-    "Observed_reserve_g","Reserve_error_g","Khull_correction_1e-6","Outcome_notes","Outcome_date","Model_mode","Learned_dk_1e-6","Learned_n","Model_version"];
+    "Observed_reserve_g","Reserve_error_g","Net_error_g","Outcome_check","Outcome_notes","Outcome_date","Model_mode","Learned_offset_g","Learned_dk_1e-6","Learned_n","Model_version"];
   var logRows=[], logHandle=null, logName="", selId=null, lgBusy=false;
   var lgStatus=function(t,bad){var e=$("lg-status");e.textContent=t;e.style.color=bad?"var(--bad)":"";};
   function nz(x){return (x===null||x===undefined||!isFinite(x))?"":Math.round(x*1000)/1000;}
@@ -1146,13 +1158,60 @@ function analyse(fl,g,targetP,diamM){
       Added_mass_g:dm, Added_volume_mL:dv, Foam_mL:fm, Foam_water_uptake:$("fm-wet").checked?"yes":"no", Oil_mL:oil,
       Base_reserve_g:nz(A.reserveG), Base_oil_to_hover_mL:nz(A.oilSurface), Base_net_at_target_g:nz(A.netTargetG), Base_oil_to_hold_mL:nz(A.oilTarget), Base_max_depth_dbar:nz(A.maxDepthP),
       Mod_reserve_g:nz(B.reserveG), Mod_oil_to_hover_mL:nz(B.oilSurface), Mod_net_at_target_g:nz(B.netTargetG), Mod_oil_to_hold_mL:nz(B.oilTarget), Mod_max_depth_dbar:nz(B.maxDepthP),
-      Model_mode:learn.on?"learned":"standard", "Learned_dk_1e-6":learn.on?nz(learn.dk):"", Learned_n:learn.on?learn.n:"",
+      Model_mode:learn.on?"learned":"standard", Learned_offset_g:learn.on?nz(learn.off):"", "Learned_dk_1e-6":learn.on?nz(learn.dk):"", Learned_n:learn.on?learn.n:"",
       Model_version:MODEL_VERSION};
     var Tt=isFinite(parseFloat($("vc-t").value))?parseFloat($("vc-t").value):mod.Tref;
     var Vt=(mod.V0*(1+mod.ah*(Tt-mod.Tref))+mod.Vf)*1e6, m=(mod.m+mod.mf)*1000;
     r.Expected_dry_g=nz(m); r.Expected_volume_mL=nz(Vt);
     r.Expected_wet_g=vcRes?nz(m-vcRes.rho*Vt/1000):"";
+    if($("prof").value==="upload"){r.Profile_name=upload?upload.name:""; r.Profile_ID=storeProfile(grid);}
     LOGCOLS.forEach(function(c){if(r[c]===undefined)r[c]="";});
+    return r;
+  }
+  /* uploaded profiles travel with the log, on the 1 dbar grid the model uses */
+  var logProfiles={}, gridCache={};
+  function storeProfile(g){
+    var T=Array.from(g.T), S=Array.from(g.S), txt=T.join(",")+"|"+S.join(","), a=2166136261, b=5381;
+    for(var i=0;i<txt.length;i++){var c=txt.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)+c)|0;}
+    var id="P"+(a>>>0).toString(36)+(b>>>0).toString(36);
+    logProfiles[id]={P:Array.from(g.P),T:T,S:S}; return id;
+  }
+  function gridForRow(r){
+    if(String(r.Profile)==="upload"){
+      var q=logProfiles[r.Profile_ID]; if(!q)return null;
+      return gridCache[r.Profile_ID]||(gridCache[r.Profile_ID]=makeGrid(q.P,q.T,q.S));
+    }
+    if(["subtropical","tropical","subpolar"].indexOf(String(r.Profile))<0)return null;
+    if(!gridCache[r.Profile]){var e=exampleProfile(r.Profile);gridCache[r.Profile]=makeGrid(e.P,e.T,e.S);}
+    return gridCache[r.Profile];
+  }
+  function val(x){return (x===""||x===null||x===undefined)?NaN:Number(x);}
+  /* the saved float, standard model */
+  function floatFromRow(r){
+    var fm=val(r.Foam_mL)||0, wet=r.Foam_water_uptake==="yes"?1+FOAM.gain:1;
+    return {Vf:fm*1e-6,kf:FOAM.kf,mf:fm*1e-6*FOAM.dens*wet,off:0,
+      m:(val(r.Mass_g)+(val(r.Added_mass_g)||0))/1000, V0:(val(r.Volume_mL)+(val(r.Added_volume_mL)||0))*1e-6,
+      Vb:val(r.Bladder_mL)*1e-6, Tref:val(r.Tref_C), kh:val(r["Khull_1e-6_per_dbar"])*1e-6, ah:val(r["Ahull_1e-5_per_K"])*1e-5};
+  }
+  /* y: grams missing from the standard model where the float was seen in balance. x: grams added per +1e-6/dbar of hull compressibility. */
+  function residual(r){
+    var P=val(r.Observed_settle_dbar), oil=val(r.Observed_oil_mL);
+    if(!isFinite(P)||!isFinite(oil))return {why:""};
+    var g=gridForRow(r); if(!g)return {why:"Not used: the uploaded profile is not stored in the log"};
+    if(P<10)return {why:"Not used: settled shallower than 10 dbar"};
+    if(P>g.n-1)return {why:"Not used: settled deeper than the profile"};
+    if(oil<0||oil>val(r.Bladder_mL))return {why:"Not used: oil is outside the bladder range"};
+    var fl=floatFromRow(r), hn=hullNet(fl,g), i=Math.min(g.n-2,Math.floor(P)), w=P-i;
+    var L=function(a){return a[i]*(1-w)+a[i+1]*w;}, rho=L(g.rho);
+    var net=L(hn)+rho*oil*1e-6; if(!isFinite(net))return {why:"Not used: the saved float is missing values"};
+    return {why:"Used",P:P,y:-net*1000,x:-rho*fl.V0*P*(1+fl.ah*(L(g.T)-fl.Tref))*1e-6*1000,settle:equilibrium(hn,g,oil)};
+  }
+  function deriveOutcome(r){
+    var q=residual(r), ok=q.why==="Used", mw=val(r.Meas_wet_g), ew=val(r.Expected_wet_g), or=val(r.Observed_reserve_g), mr=val(r.Mod_reserve_g);
+    r.Outcome_check=q.why; r.Net_error_g=ok?nz(q.y):"";
+    r.Model_settle_at_obs_oil_dbar=ok?nz(q.settle):""; r.Settle_error_dbar=ok&&q.settle!==null?nz(q.P-q.settle):"";
+    r.Wet_error_g=nz(mw-ew); r.Reserve_error_g=nz(or-mr);
+    delete r["Khull_correction_1e-6"];   /* column from the first log version */
     return r;
   }
   function logSheetBytes(){
@@ -1163,16 +1222,23 @@ function analyse(fl,g,targetP,diamM){
       ["Float log written by the Float buoyancy explorer ("+MODEL_VERSION+")"],[""],
       ["Each row is one saved calculation. Base_* is the float as entered, Mod_* includes the added mass, volume and foam."],
       ["Expected_wet_g is the predicted tank wet weight after the changes. Wet_error_g = Meas_wet_g - Expected_wet_g."],
-      ["Settle_error_dbar = Observed_settle_dbar - Model_settle_at_obs_oil_dbar (positive means the float settled deeper than the model said)."],
+      ["Settle_error_dbar = Observed_settle_dbar - Model_settle_at_obs_oil_dbar (positive means the float settled deeper than the standard model said)."],
+      ["Net_error_g = lift in grams missing from the standard model at the observed depth (negative means the float was heavier than the model). LEARNED is built from this column."],
+      ["The error columns are worked out again from the saved row each time the page reads the file. The page rewrites the whole workbook on save, so keep your own sheets and formatting in another file."],
       ["Fill the Meas_*, Observed_* and Outcome_notes columns after ballasting, either here or in the page (Outcome after ballasting)."],
-      ["Do not rename the column headers or the Floats sheet: the page reads them back."]]);
+      ["Do not rename the column headers, the Floats sheet or the Profiles sheet: the page reads them back."]]);
     var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Floats"); XLSX.utils.book_append_sheet(wb,rd,"Read me");
+    var pr=[["Profile_ID","Pressure_dbar","Temp_C","Salinity_PSU"]], seen={};
+    logRows.forEach(function(r){var id=r.Profile_ID,q=logProfiles[id]; if(!q||seen[id])return; seen[id]=1; for(var i=0;i<q.P.length;i++)pr.push([id,q.P[i],q.T[i],q.S[i]]);});
+    if(pr.length>1)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pr),"Profiles");
     return XLSX.write(wb,{bookType:"xlsx",type:"array"});
   }
   function parseLog(buf){
     var wb=XLSX.read(buf,{type:"array"}), ws=wb.Sheets["Floats"]||wb.Sheets[wb.SheetNames[0]];
     var rows=XLSX.utils.sheet_to_json(ws,{defval:""}); 
-    return rows.filter(function(r){return r.ID;});
+    logProfiles={}; gridCache={};
+    if(wb.Sheets.Profiles)XLSX.utils.sheet_to_json(wb.Sheets.Profiles).forEach(function(q){var o=logProfiles[q.Profile_ID]||(logProfiles[q.Profile_ID]={P:[],T:[],S:[]});o.P.push(+q.Pressure_dbar);o.T.push(+q.Temp_C);o.S.push(+q.Salinity_PSU);});
+    return rows.filter(function(r){return r.ID;}).map(deriveOutcome);
   }
   function downloadLog(){
     var b=new Blob([logSheetBytes()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
@@ -1212,7 +1278,7 @@ function analyse(fl,g,targetP,diamM){
     $("lg-file").click();
   }
   function renderLog(){
-    computeLearn();
+    if(learn.on)schedule(); computeLearn();
     var rows=logRows.slice().reverse(), sid=$("fid").value.trim();
     var show=sid?rows.filter(function(r){return String(r.Serial)===sid;}):rows;
     var note=sid?"for serial "+sid:"all floats";
@@ -1235,25 +1301,33 @@ function analyse(fl,g,targetP,diamM){
     var t=String(r.Type).toLowerCase()==="alto"?"alto":"alamo";
     $("type-"+t).checked=true; applyPreset(t);
     setVal("fid",r.Serial);
-    if(r.Profile&&r.Profile!=="upload"){$("prof").value=r.Profile;loadExample(r.Profile);}
+    var q=logProfiles[r.Profile_ID];
+    if(r.Profile==="upload"){
+      if(q)useUpload(r.Profile_name||"from log",q.P,q.T,q.S);
+      else lgStatus("This entry used an uploaded profile that is not in the log. Upload that CSV again before reading the predictions.",true);
+    } else if(r.Profile){$("prof").value=r.Profile;loadExample(r.Profile);}
+    setVal("khull",r["Khull_1e-6_per_dbar"]);setVal("ahull",r["Ahull_1e-5_per_K"]);setVal("bladder",r.Bladder_mL);
     setVal("mass",r.Mass_g);setVal("vol",r.Volume_mL);setVal("tref",r.Tref_C);setVal("target",r.Target_dbar);
     setVal("vc-dry",r.Dry_g);setVal("vc-wet",r.Wet_g);setVal("vc-t",r.Tank_T_C);setVal("vc-s",r.Tank_S_PSU);
-    $("vc-r").value=""; $("vc-air").checked=r.Air_correction==="yes";
+    var td=val(r.Tank_density_kgm3), tc=density(val(r.Tank_S_PSU),val(r.Tank_T_C),0);
+    $("vc-r").value=isFinite(td)&&!(Math.abs(td-tc)<0.002)?td:""; $("vc-air").checked=r.Air_correction==="yes";
     setVal("dm-n",r.Added_mass_g);setVal("dm",r.Added_mass_g);setVal("dv-n",r.Added_volume_mL);setVal("dv",r.Added_volume_mL);
     setVal("fm-n",r.Foam_mL||0);$("fm-wet").checked=r.Foam_water_uptake==="yes";
     setVal("oil-n",r.Oil_mL);setVal("oil",r.Oil_mL);
     setVal("oc-dry",r.Meas_dry_g);setVal("oc-wet",r.Meas_wet_g);setVal("oc-p",r.Observed_settle_dbar);setVal("oc-oil",r.Observed_oil_mL);setVal("oc-res",r.Observed_reserve_g);setVal("oc-note",r.Outcome_notes);
-    selId=r.ID; volCalc(); render(); renderLog();
+    selId=r.ID; ocSaved=true; volCalc(); render(); renderLog();
   }
+  var ocSaved=false;
   async function saveFloat(){
-    if(lgBusy||!grid)return; lgBusy=true;
+    if(lgBusy||!grid)return; lgBusy=true; var r=null;
     try{
       volCalc();
       if(logHandle)await refreshFromFile();
-      var r=snapshot(); logRows.push(r); selId=r.ID;
+      r=snapshot(); logRows.push(r); selId=r.ID;
+      if(ocSaved){["oc-dry","oc-wet","oc-p","oc-oil","oc-res","oc-note"].forEach(function(k){$(k).value="";});ocSaved=false;}   /* another entry's outcome */
       var how=await writeLog();
       lgStatus((how==="downloaded"?"Downloaded ":"Saved ")+(r.Serial?"#"+r.Serial+" ":"")+"("+logRows.length+" "+(logRows.length===1?"entry":"entries")+" in the log"+(how==="downloaded"?", file in your Downloads":", "+how)+").");
-    }catch(e){logRows.pop();lgStatus("Could not save: "+(e.message||e)+(logHandle?" If the file is open in Excel, close it and try again.":""),true);}
+    }catch(e){logRows=logRows.filter(function(x){return x!==r;});lgStatus("Could not save: "+(e.message||e)+(logHandle?" If the file is open in Excel, close it and try again.":""),true);}
     lgBusy=false; renderLog();
   }
   async function saveOutcome(){
@@ -1263,49 +1337,63 @@ function analyse(fl,g,targetP,diamM){
       if(logHandle){await refreshFromFile(); r=logRows.filter(function(x){return x.ID===selId})[0]; if(!r)throw new Error("That entry is no longer in the file.");}
       var md=parseFloat($("oc-dry").value), mw=parseFloat($("oc-wet").value), op=parseFloat($("oc-p").value), oo=parseFloat($("oc-oil").value), orr=parseFloat($("oc-res").value);
       r.Meas_dry_g=nz(md); r.Meas_wet_g=nz(mw); r.Observed_settle_dbar=nz(op); r.Observed_oil_mL=nz(oo); r.Observed_reserve_g=nz(orr);
-      r.Wet_error_g=(isFinite(mw)&&r.Expected_wet_g!=="")?nz(mw-r.Expected_wet_g):"";
-      var ms="";
-      if(isFinite(op)&&isFinite(oo)){
-        var mod=readFloat(num("dm-n",0),num("dv-n",0),num("fm-n",0),true), hn=analyse(mod,grid,num("target",500),0).hn, e=equilibrium(hn,grid,oo);
-        ms=e===null?"":nz(e);
-        /* hull compressibility change that would make the standard model balance at the observed depth */
-        var Pi=Math.round(op);
-        if(Pi>=100&&Pi<grid.n&&oo>=0){
-          var Bm=hn[Pi]+grid.rho[Pi]*oo*1e-6, den=grid.rho[Pi]*mod.V0*Pi*(1+mod.ah*(grid.T[Pi]-mod.Tref));
-          r["Khull_correction_1e-6"]=nz(Bm/den*1e6);
-        } else r["Khull_correction_1e-6"]="";
-      } else r["Khull_correction_1e-6"]="";
-      r.Model_settle_at_obs_oil_dbar=ms; r.Settle_error_dbar=(ms!==""&&isFinite(op))?nz(op-ms):"";
-      r.Reserve_error_g=(isFinite(orr)&&r.Mod_reserve_g!=="")?nz(orr-r.Mod_reserve_g):"";
+      deriveOutcome(r);   /* from the saved entry, not from what is on the page now */
       r.Outcome_notes=$("oc-note").value.trim(); r.Outcome_date=new Date().toISOString();
       var how=await writeLog();
-      lgStatus("Outcome "+(how==="downloaded"?"added; updated log downloaded.":"saved ("+how+")."));
+      ocSaved=true;
+      lgStatus("Outcome "+(how==="downloaded"?"added; updated log downloaded.":"saved ("+how+").")+(r.Outcome_check&&r.Outcome_check!=="Used"?" For LEARNED: "+r.Outcome_check.toLowerCase()+".":""));
     }catch(e){Object.assign(r||{},keep);lgStatus("Could not save the outcome: "+(e.message||e),true);}
     lgBusy=false; renderLog();
   }
 
-  /* ---- learned correction: median hull-compressibility offset from logged outcomes of the same float type ---- */
-  var LEARN_LIMIT=1.0;   /* x1e-6 per dbar */
+  /* ---- learned correction: a gram offset; hull compressibility only when one weighed float was seen at well separated depths ---- */
+  var LEARN_DK_MAX=1.0, LEARN_SPREAD=500;   /* x1e-6 per dbar; dbar */
+  function median(v){v=v.slice().sort(function(a,b){return a-b;});var h=v.length>>1;return v.length%2?v[h]:(v[h-1]+v[h])/2;}
+  function weighKey(serial,m,V,t){return [String(serial).trim(),Number(m),Number(V),Number(t)].join("|");}
+  function fitLearn(rows,typ,curKey){
+    var gr={}, n=0;
+    rows.forEach(function(r){
+      if(String(r.Type)!==typ)return; var q=residual(r); if(q.why!=="Used")return; n++;
+      var k=String(r.Serial).trim()?weighKey(r.Serial,r.Mass_g,r.Volume_mL,r.Tref_C):"id:"+r.ID;
+      (gr[k]=gr[k]||[]).push(q);
+    });
+    var mean=function(a,f){return a.reduce(function(t,q){return t+f(q);},0)/a.length;}, X=function(q){return q.x;}, Y=function(q){return q.y;};
+    var sxy=0,sxx=0,nd=0,keys=Object.keys(gr);
+    keys.forEach(function(k){
+      var a=gr[k], P=a.map(function(q){return q.P;}); if(Math.max.apply(null,P)-Math.min.apply(null,P)<LEARN_SPREAD)return;
+      var mx=mean(a,X), my=mean(a,Y); nd++;
+      a.forEach(function(q){sxy+=(q.x-mx)*(q.y-my);sxx+=(q.x-mx)*(q.x-mx);});
+    });
+    var dk0=nd&&sxx>0?sxy/sxx:0, dk=Math.max(-LEARN_DK_MAX,Math.min(LEARN_DK_MAX,dk0)), offs={};
+    keys.forEach(function(k){offs[k]=mean(gr[k],Y)-dk*mean(gr[k],X);});
+    var all=keys.map(function(k){return offs[k];}), own=!!(curKey&&gr[curKey]);
+    return {n:n,floats:keys.length,own:own,ownN:own?gr[curKey].length:0,off:own?offs[curKey]:(all.length?median(all):0),dk:dk,clamped:dk!==dk0,depthFloats:nd,
+      lo:all.length?Math.min.apply(null,all):0,hi:all.length?Math.max.apply(null,all):0};
+  }
   function computeLearn(){
-    var typ=ftype==="alto"?"ALTO":"ALAMO";
-    var v=logRows.filter(function(r){return String(r.Type)===typ&&r["Khull_correction_1e-6"]!==""&&isFinite(parseFloat(r["Khull_correction_1e-6"]));}).map(function(r){return parseFloat(r["Khull_correction_1e-6"]);}).sort(function(a,b){return a-b;});
-    learn.n=v.length;
-    if(!v.length){learn.dk=0;learn.lo=learn.hi=0;learn.clamped=false;}
-    else{
-      var med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;
-      learn.clamped=Math.abs(med)>LEARN_LIMIT; learn.dk=Math.max(-LEARN_LIMIT,Math.min(LEARN_LIMIT,med));
-      learn.lo=v[0];learn.hi=v[v.length-1];
-    }
-    if(learn.n===0&&learn.on){learn.on=false;$("model-std").checked=true;}
+    if(!logRows)return;   /* first draw, before the log is set up */
+    var sid=$("fid").value.trim(), on=learn.on;
+    learn=fitLearn(logRows,ftype==="alto"?"ALTO":"ALAMO",sid?weighKey(sid,num("mass",0),num("vol",0),num("tref",20)):null);
+    learn.on=on&&learn.n>0;
+    if(on&&!learn.on)$("model-std").checked=true;
     updLearnUI();
   }
+  function plural(n,w){return n+" "+w+(n===1?"":"s");}
+  function learnText(){
+    return "lift "+sgn(learn.off,1)+" g, "+(learn.own?"from "+plural(learn.ownN,"outcome")+" of this float":"median of "+plural(learn.floats,"weighed float"))+
+      (learn.depthFloats?"; hull compressibility "+sgn(learn.dk,2)+"\u00d710\u207b\u2076/dbar, from "+plural(learn.depthFloats,"float")+" seen at depths "+LEARN_SPREAD+" dbar or more apart"+(learn.clamped?", held at the limit":""):"; hull compressibility unchanged");
+  }
   function updLearnUI(){
-    var b=$("learn-banner"), typ=ftype==="alto"?"ALTO":"ALAMO", k0=num("khull",0);
+    var b=$("learn-banner"), typ=ftype==="alto"?"ALTO":"ALAMO", t="";
+    b.hidden=!learn.on;
     if(learn.on){
-      b.hidden=false;
-      b.innerHTML='<b>Learned model on.</b> Hull compressibility for '+typ+' is '+k0.toFixed(2)+(learn.dk>=0?' + ':' &minus; ')+Math.abs(learn.dk).toFixed(2)+' = '+(k0+learn.dk).toFixed(2)+'&times;10<sup>-6</sup>/dbar, the median of '+learn.n+' logged outcome'+(learn.n===1?'':'s')+' (range '+learn.lo.toFixed(2)+' to '+learn.hi.toFixed(2)+')'+(learn.clamped?', limited to &plusmn;'+LEARN_LIMIT:'')+'. All predictions below use it. '+(learn.n<3?'<b>Only '+learn.n+' outcome'+(learn.n===1?'':'s')+' so far: treat this with caution.</b>':'');
-    } else b.hidden=true;
-    var st=$("lg-learn"); if(st){st.textContent=learn.n?("Logged outcomes usable for the "+typ+" correction: "+learn.n+" (median change "+(learn.dk>=0?"+":"")+learn.dk.toFixed(2)+"\u00d710\u207b\u2076/dbar)."):("No logged outcomes with a settle depth and oil for "+typ+" yet, so the learned model is not available.");}
+      t="<b>Learned model on.</b> Correction: "+esc(learnText())+".";
+      if(!learn.own)t+=" This float has no outcome of its own at this weighing, so it gets the typical "+typ+" offset"+(learn.floats>1?" (floats ranged from "+sgn(learn.lo,1)+" to "+sgn(learn.hi,1)+" g)":"")+". That cannot correct an error in this float's own weighing.";
+      if(!learn.own&&learn.floats<3)t+=" <b>Based on only "+plural(learn.floats,"float")+": treat with caution.</b>";
+      if(Math.abs(learn.off)>20||learn.clamped)t+=" <b>This correction is large. Check the weighings, oil and profile in the log before using it.</b>";
+      b.innerHTML=t;
+    }
+    var st=$("lg-learn"); if(st)st.textContent=learn.n?"LEARNED for "+typ+": "+plural(learn.n,"usable outcome")+" from "+plural(learn.floats,"weighed float")+".":"No usable outcomes for "+typ+" yet, so LEARNED is not available. It needs a settle depth and the oil at that depth.";
   }
   document.querySelectorAll('input[name="model"]').forEach(function(r){r.addEventListener("change",function(){
     if(!r.checked)return;
@@ -1322,7 +1410,7 @@ function analyse(fl,g,targetP,diamM){
   $("lg-dl").addEventListener("click",function(){downloadLog();});
   $("oc-save").addEventListener("click",saveOutcome);
   $("lg-list").addEventListener("click",function(ev){var b=ev.target.closest("button[data-id]");if(!b)return;var r=logRows.filter(function(x){return x.ID===b.getAttribute("data-id")})[0];if(r)loadEntry(r);});
-  $("fid").addEventListener("input",renderLog);
+  $("fid").addEventListener("input",function(){renderLog();schedule();});
   $("lg-file").addEventListener("change",function(){
     var f=$("lg-file").files[0]; if(!f)return; var rd=new FileReader();
     rd.onload=function(){try{logRows=parseLog(rd.result);logHandle=null;logName=f.name;lgStatus("Loaded "+f.name+" ("+logRows.length+" entries). This browser can't write to it directly, so each save downloads an updated copy: replace the old file with it.");renderLog();}catch(e){lgStatus("Could not read that file: "+(e.message||e),true);}};
