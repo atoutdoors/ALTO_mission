@@ -201,6 +201,13 @@ header .bar{gap:8px;margin:0}
 header button,header .btn{min-height:34px;padding:5px 14px;font-size:14px}
 header .mname{font-size:14px}
 header details{margin-top:6px}header summary{min-height:24px;font-size:13px}
+/* decluttered layout */
+.settings>details.more{grid-column:1/-1;margin:0}
+details.more>summary{font-size:13px;min-height:26px}
+details.more .settings{margin-top:8px}
+details.foot{margin:16px 0 32px}
+#upd{display:none}
+section>h2,aside>h2{margin-bottom:10px}
 /* one-row header: title, buttons and paste link side by side */
 header{padding:8px 0}
 header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
@@ -244,7 +251,7 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
  <div class="bar">
   <label class="btn pri" for="file" style="display:inline-flex;align-items:center;color:#fff">Open mission file…</label>
   <input type="file" id="file" accept=".txt,.mis,.cfg,.json,.log,text/plain" hidden>
-  <button id="ex" type="button">Load example</button>
+  <button id="ex" type="button">Load RBR mission</button>
   <span class="mname" id="mname"></span>
  </div>
  <details id="pastebox"><summary>Or paste mission text</summary>
@@ -258,10 +265,10 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
 <div class="left">
 <section id="series">
  <h2>Time series</h2>
- <p class="sub">Pressure against time for the whole run. Drag across the plot to zoom in; double-click or Reset zoom to see it all. When you've changed settings, the grey line is the mission as loaded.</p>
  <div class="settings">
   <label for="days">Days to simulate<input id="days" type="number" min="1" max="3650" step="1" value="30"></label>
   <label for="t0">Start (UTC)<input id="t0" type="datetime-local"></label>
+  <details class="more"><summary>More simulation settings</summary><div class="settings">
   <label for="mode">Mission starts<select id="mode"><option value="depth">when deployed (sinks past MTD)</option><option value="timeout">by itself after MTS (no deployment)</option></select></label>
   <label for="down">Descent speed, cm/s<input id="down" type="number" min="0.5" max="100" step="0.5" value="10"></label>
   <label for="air">Air assist, minutes<input id="air" type="number" min="0" max="60" step="0.5" value="5"></label>
@@ -270,10 +277,11 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
   <label for="sensor">CTD<select id="sensor"><option value="rbr">RBR</option><option value="seabird">Sea-Bird</option></select></label>
   <label for="gps">GPS fix, minutes<input id="gps" type="number" min="0" max="120" step="0.5" value="2"></label>
   <label for="tx">Iridium, minutes<input id="tx" type="number" min="0" max="240" step="0.5" value="8"></label>
+  </div></details>
  </div>
  <div class="chartbox"><div id="readout">Hover the plot to read the float's state.</div><svg id="ts" role="img" aria-label="Float pressure against time"></svg></div>
  <div class="bar">
-  <div class="legend"><span><i style="background:var(--blue)"></i>Edited mission</span><span id="lgorig"><i style="background:var(--mute)"></i>Mission as loaded</span><span>Top strip: mission phase</span></div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>Edited mission</span><span id="lgorig"><i style="background:var(--mute)"></i>Mission as loaded</span></div>
   <span id="upd" aria-live="polite"></span>
   <button id="unzoom" type="button">Reset zoom</button>
  </div>
@@ -282,24 +290,22 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
 
 <section id="sampling">
  <h2>Sampling scheme</h2>
- <p class="sub">Where the float samples in one cycle of each phase it runs (its last cycle of that phase). Depth is down the page. Counts are estimates from the settings; hover a profile zone for detail.</p>
  <div class="schem" id="schem"></div>
 </section>
 
 </div>
 <aside id="params">
  <h2>Phase settings</h2>
- <p class="sub">The settings that shape the plot. Type a new value and the plot, figures and sampling scheme redraw as you type.</p>
  <div class="scroll"><table class="qgrid" id="pgrid"></table></div>
  <div class="qglob" id="qglob"></div>
- <h2 style="margin-top:22px">All mission parameters</h2>
- <p class="sub">Every setting in the mission. Change a value and the plot updates as you type. Codes ending in a digit belong to one mission phase. Pink rows are changed; “sim” marks settings the simulator uses.</p>
+ <details class="more" id="allparams"><summary>All mission parameters</summary>
  <div class="tools">
   <label for="q">Search<input id="q" type="search" placeholder="code or meaning, e.g. DTD or park"></label>
   <label for="show">Show<select id="show"><option value="all">All settings</option><option value="used">Used by the simulator</option><option value="changed">Changed only</option></select></label>
   <button id="resetall" type="button">Undo all changes</button>
  </div>
  <div class="scroll"><table class="stack" id="ptab"></table></div>
+ </details>
 </aside>
 </main>
 <div id="toasts" aria-live="polite"></div>
@@ -314,7 +320,6 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
 
 <section id="save">
  <h2>Save as a new mission file</h2>
- <p class="sub">Writes the mission with your changes under a new name. The original file's lines and comments are kept; changed lines get the new value, settings you added go at the end, and a header lists every change.</p>
  <div class="tools">
   <label for="newname" style="flex:1 1 320px">New file name<input id="newname" type="text" spellcheck="false"></label>
   <button id="savebtn" class="pri" type="button">Save as new mission file</button>
@@ -323,7 +328,7 @@ summary{color:var(--blue);font-weight:600;font-size:13.5px}
  <p id="status"></p>
  <details><summary>Preview the new mission file</summary><textarea id="preview" readonly></textarea></details>
 </section>
-<p class="note" style="margin:16px 0 32px">Follows the mission logic in the ALAMO/S2-H User's Manual v3.6, as a kinematic model, not the firmware. The float sinks at the descent speed you set and rises at ARR. Start: deeper than MTD at the next MTT check, or MTS runs out. Then the diagnostic dive (DDP or DDS, DDF, DDC; skipped with DDB 1). Each cycle: descend start stage to DSD or DST, fall pump DFT, calibration wait DCT, DCA seeks each followed by DSW; deeper than MDS goes straight to ascent. Park ends at PTD if set, else the next PTH hour, else after PTO, and a park seek's PSW wait is never cut short. PFM 1 falls to PFD within PFT. Ascent to ASD, then SSP, air assist, GPS, SPT, Iridium and a second GPS, capped by SST. Not modelled: buoyancy, energy, currents, ice avoidance, failed GPS or Iridium, beacon mode. Where firmware 10.x differs from the manual (CST 1/2/3, DDB, SST), the page follows the firmware file.</p>
+<details class="more foot"><summary>How the simulation works</summary><p class="note">Follows the mission logic in the ALAMO/S2-H User's Manual v3.6, as a kinematic model, not the firmware. The float sinks at the descent speed you set and rises at ARR. Start: deeper than MTD at the next MTT check, or MTS runs out. Then the diagnostic dive (DDP or DDS, DDF, DDC; skipped with DDB 1). Each cycle: descend start stage to DSD or DST, fall pump DFT, calibration wait DCT, DCA seeks each followed by DSW; deeper than MDS goes straight to ascent. Park ends at PTD if set, else the next PTH hour, else after PTO, and a park seek's PSW wait is never cut short. PFM 1 falls to PFD within PFT. Ascent to ASD, then SSP, air assist, GPS, SPT, Iridium and a second GPS, capped by SST. Not modelled: buoyancy, energy, currents, ice avoidance, failed GPS or Iridium, beacon mode. Where firmware 10.x differs from the manual (CST 1/2/3, DDB, SST), the page follows the firmware file.</p></details>
 </div>
 
 <script>
@@ -474,18 +479,81 @@ const SIM_USES={MPS:"0",MNM:"1",MNS:"same phase",MDS:"2000",MTC:"1",MTD:"10",MTT
  CPS:"1",CST:"1",CTF:"2",CSP:"1000",CPB:"",CPN:"",CPP:"",CRD:"50",CRS:"0",DDD:"20",DDT:"600",ADD:"10",ADT:"600",DSI:"5000",ASI:"1000",SSI:"5000",SDS:"600"};
 const ADDABLE=["MDS","SST","MTD","MTT","MTS","DDS","DDP","DDF","DCM","DCA","DSW","PSM","PST","PSW","ARR","ASD","SSP","SAO","SGT","SPT","SET","PSI","PDT","CTF","CPS","CST"];
 
-const EXAMPLE=`;==========================================================================
-; Example mission (sample for trying the simulator, not a deployed mission)
-;==========================================================================
+const RBR_MISSION=`;===================================================================================================
+; Argo Mission Configuration for ALTO/RBR with Mission Phase Support
+;===================================================================================================
+;
+; Mission file for ALTO/RBR Argo floats.
+;
+;   Target FW   10.x
+;
+;   Version     1.07
+;
+;   Created     2019-09-03
+;
+;   (Author names and change history removed for this public copy.)
+;
+;
+;===================================================================================================
+; General Settings
+;===================================================================================================
 MIC 99          ;               reset all commands to default
+;xfs 9           ;               clear iridium buffer
 MDS 2100        ; [dBar]        bailout pressure
 MTD 10          ; [dBar]        start-of-mission trigger pressure
-MTS 10800       ; [sec]         startup time-out
+MTT 600000      ; [msec]        start-of-mission pressure sample interval
+;                                   600000ms = 10 minutes
 APT 1           ;               auto-transmit mission parameters enable
+MTS 15552000    ; [sec]         startup time-out
+;                                   15552000s = 180 days
+BTM 1           ;               bluetooth mode
+;
+PNC 300			; [psi]			min case pressure
+PXC 700			; [psi]			max case pressure
+;===================================================================================================
+; Profile & Sensor Data Settings
+;===================================================================================================
+;
+;   NOTE:   Binned profiles, curvature encoding.
+;
 CPS 1           ;               CTD profile enable
 CSP 1000        ; [msec]        CTD continuous sampling period
 CST 1           ;               CTD sampling mode (1=bin-average, 2=raw, 3=both)
 CTF 1           ; [dBar]        CTD profile cut-off pressure
+CTU 2           ; [dBar]        CTD surface pressure reset upper limit  
+CTL 0           ; [dBar]        CTD surface pressure reset lower limit
+XAS 2           ;               profile data encoding mode (1=first-difference, 2=curvature)
+PPE 2           ;               salinity post-processing mode (0=disabled,2=both)
+;---------------------------------------------------------------------------------------------------
+; Profile & Sensor Data Settings - Profile Data Sensor Gain & Offset Settings
+;---------------------------------------------------------------------------------------------------
+;
+;   NOTE:   Standard values.
+;
+GAP 25          ; [LSB/dBar]    pressure data gain/sensitivity scale factor
+OFP 10          ; [dBar]        pressure data offset
+GAT 1000        ; [LSB/degC]    temperature data gain/sensitivity scale factor
+OFT 5           ; [degC]        temperature data offset
+GAS 1000        ; [LSB/PSU]     salinity data gain/sensitivity scale factor
+OFS 1           ; [PSU]         salinity data offset
+;---------------------------------------------------------------------------------------------------
+; Profile & Sensor Data Settings - Surface Data Sensor Gain & Offset Settings
+;---------------------------------------------------------------------------------------------------
+;
+;   NOTE:   Higher gain/sensitivity for surface pressure data.
+;
+GSP 100         ; [LSB/dBar]    surface pressure data gain/sensitivity scale factor
+OSP 10          ; [dBar]        surface pressure data offset
+GST 1000        ; [LSB/degC]    surface temperature data gain/sensitivity scale factor
+OST 5           ; [degC]        surface temperature data offset
+GSS 1000        ; [LSB/PSU]     surface salinity data gain/sensitivity scale factor
+OSS 1           ; [PSU]         surface salinity data offset
+;---------------------------------------------------------------------------------------------------
+; Profile & Sensor Data Settings - Binned Profile Data
+;---------------------------------------------------------------------------------------------------
+;
+;   NOTE:   1.0 dBar bins, 0 to 300 dBar. 2.0 dBar bins, 300 dBar and higher (deeper).
+;
 CPB 1 2310      ; [dBar]        CTD period#1 lower boundary
 CPB 2 1010      ; [dBar]        CTD period#2 lower boundary
 CPB 3 310       ; [dBar]        CTD period#3 lower boundary
@@ -495,51 +563,187 @@ CPN 3 10        ; [dBar/10]     CTD period#3 bin size
 CPP 1 1000      ; [msec]        CTD period#1 sampling period
 CPP 2 1000      ; [msec]        CTD period#2 sampling period
 CPP 3 1000      ; [msec]        CTD period#3 sampling period
+;---------------------------------------------------------------------------------------------------
+; Profile & Sensor Data Settings - Raw/High-Resolution Profile Data
+;---------------------------------------------------------------------------------------------------
+CRD 0           ; [dBar]        raw data lower boundary
+CRS 0           ; [samples]     raw data max. samples
+;===================================================================================================
+; Mission Phase/Sub-Cycle Specific Settings
+;===================================================================================================
 MPS 0           ;               initial mission phase
-MNS 0 1         ;               next phase index
-MNM 0 2         ;               number of dive cycles for phase
-DTD 0 200       ; [dBar]        target drift/park pressure
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 0 - General Settings
+;---------------------------------------------------------------------------------------------------
+MNS 0 2         ;               next phase index
+MNM 0 3         ;               number of dive cycles for phase
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 0 - Descent State Settings
+;---------------------------------------------------------------------------------------------------
+DTD 0 500       ; [dBar]        target drift/park pressure
 DCT 0 7200      ; [sec]         duration to wait after first pump on descent
+;                                   7200 = 2 hours
+DFT 0 220       ; [sec]         first pump duration
+DSD 0 200       ; [dBar]        first pump trigger - min. pressure    
+DST 0 3600      ; [sec]         first pump trigger - elapsed-time interval
+;                                   3600 = 1 hours
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 0 - Park/Drift State Settings
+;---------------------------------------------------------------------------------------------------
 PFM 0 0         ;               fall-to-profile mode
-PFD 0 500       ; [dBar]        fall-to-profile target pressure
-PFT 0 3600      ; [sec]         fall-to-profile timeout
+PFD 0 1000      ; [dBar]        fall-to-profile target pressure
+PFT 0 1         ; [sec]         fall-to-profile timeout
+PFV 0 1         ; [sec]         duration to open valve to descent to target depth
 PTH 0 0         ;               start-of-profile trigger - hour of day
-PTO 0 3600      ; [sec]         start-of-profile trigger - elapsed time at park
+PTO 0 21600     ;               start-of-profile trigger - elapsed time at drift/park pressure
+;                                   21600s = 6 hour
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 1 - General Settings
+;---------------------------------------------------------------------------------------------------
 MNS 1 2         ;               next phase index
-MNM 1 3         ;               number of dive cycles for phase
+MNM 1 2         ;               number of dive cycles for phase
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 1 - Descent State Settings
+;---------------------------------------------------------------------------------------------------
 DTD 1 1000      ; [dBar]        target drift/park pressure
 DCT 1 21600     ; [sec]         duration to wait after first pump on descent
-PFM 1 1         ;               fall-to-profile mode
-PFD 1 2000      ; [dBar]        fall-to-profile target pressure
+;                                   21600s = 6 hours
+DFT 1 180       ; [sec]         first pump duration
+DSD 1 50        ; [dBar]        first pump trigger - min. pressure    
+DST 1 1800      ; [sec]         first pump trigger - elapsed-time interval
+;                                   1800s = 30 min
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 1 - Park/Drift State Settings
+;---------------------------------------------------------------------------------------------------
+PFM 1 0         ;               fall-to-profile mode
+PFD 1 1000      ; [dBar]        fall-to-profile target pressure
 PFT 1 10800     ; [sec]         fall-to-profile timeout
+;                                   10800s = 3 hours
+PFV 1 420       ; [sec]         duration to open valve to descent to target depth
+;                                   420s = 7 minutes
 PTH 1 0         ;               start-of-profile trigger - hour of day
-PTO 1 43200     ; [sec]         start-of-profile trigger - elapsed time at park
+PTO 1 43200     ; [sec]         start-of-profile trigger - elapsed time at drift/park pressure
+;                                   43200 = 12 hours
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 2 - General Settings
+;---------------------------------------------------------------------------------------------------
 MNS 2 2         ;               next phase index
-MNM 2 999       ;               number of dive cycles for phase
+MNM 2 1000      ;               number of dive cycles for phase
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 2 - Descent State Settings
+;---------------------------------------------------------------------------------------------------
 DTD 2 1000      ; [dBar]        target drift/park pressure
 DCT 2 21600     ; [sec]         duration to wait after first pump on descent
-PFM 2 1         ;               fall-to-profile mode
-PFD 2 2000      ; [dBar]        fall-to-profile target pressure
+;                                   21600s = 6 hours
+DFT 2 180       ; [sec]         first pump duration
+DSD 2 50        ; [dBar]        first pump trigger - min. pressure    
+DST 2 1800      ; [sec]         first pump trigger - elapsed-time interval
+;                                   1800s = 30 min
+;---------------------------------------------------------------------------------------------------
+; Mission Phase 2 - Park/Drift State Settings
+;---------------------------------------------------------------------------------------------------
+PFM 2 0         ;               fall-to-profile mode
+PFD 2 1000      ; [dBar]        fall-to-profile target pressure
 PFT 2 10800     ; [sec]         fall-to-profile timeout
+;                                   10800s = 3 hours
+PFV 2 420       ; [sec]         duration to open valve to descent to target depth
+;                                   420s = 7 minutes
 PTH 2 0         ;               start-of-profile trigger - hour of day
-PTO 2 777600    ; [sec]         start-of-profile trigger - elapsed time at park
-ICM 0           ;               ice mode
+PTO 2 43200    ;               start-of-profile trigger - elapsed time at drift/park pressure
+;                                   43200 = 12 hours
+;===================================================================================================
+; Ice Settings
+;===================================================================================================
+ICM 0           ;               ice mode (0=disable, 1=min-temp, 2=mean-temp, 3=median-temp)
+;===================================================================================================
+; Descent State Settings
+;===================================================================================================
 DSI 2000        ; [msec]        sample/wakeup interval
+;---------------------------------------------------------------------------------------------------
+; Descent State Settings - Descent Algorithm
+;---------------------------------------------------------------------------------------------------
+DAL 1           ;               descend-to-drift/park-pressure algorithm (0=cal, 1=seek)
+DCM 1           ;               descend-to-drift/park-pressure seek mode (0=disable, 1=enable)
+DCA 3           ; [seeks]       max. number of seeks to drift/park pressure
+DCX 1020        ; [sec]         max. cumulative seek pump operation duration
+DCP 2           ; [sec]         min. duration of seek pump operation to attempt
+DCF 2           ; [sec]         min. duration of seek valve operation to attempt
+DSW 10800       ; [sec]         seek interval, duration between subsequent seek operations
+;                                   10800s = 3 hours
+DUC 50          ;               dampening factor
+DPT 10          ; [sec]         pump duration to ascend 100m
+DUT 10          ; [sec]         valve time to descend 100m
+DVD 5           ; [dBar]
+DVW 900         ; [sec]
+;---------------------------------------------------------------------------------------------------
+; Descent State Settings - Descent Time-Series Data
+;---------------------------------------------------------------------------------------------------
 DDT 1800        ; [sec]         store sample data trigger - elapsed duration
 DDD 30          ; [dBar]        store sample data trigger - elapsed pressure
-PSI 3600000     ; [msec]        park/drift sampling interval
+;---------------------------------------------------------------------------------------------------
+; Descent State Settings - Diagnostic Dive
+;---------------------------------------------------------------------------------------------------
+DDS 3600        ; [sec]         initial pump trigger - elapsed duration
+DDP 100         ; [dBar]        initial pump trigger - pressure
+DDF 360         ; [sec]         initial pump duration
+;===================================================================================================
+; Drift/Park State Settings
+;===================================================================================================
+PSI 7200000     ; [msec]        park/drift sampling interval 
+;---------------------------------------------------------------------------------------------------
+; Drift/Park State Settings - Seek to Drift/Park Pressure
+;---------------------------------------------------------------------------------------------------
+PSM 1           ;               park seek mode
+PSD 200         ; [dBar]        minimum pressure delta for seek-to-drift/park-pressure
+PST 21600       ; [sec]         seek-to-drift/park-pressure interval
+PSW 600         ; [sec]         seek-to-drift/park-pressure wait interval
+;---------------------------------------------------------------------------------------------------
+; Drift/Park State Settings - Drift/Park Data
+;---------------------------------------------------------------------------------------------------
+PDT 7200        ; [sec]         store sample data trigger - elapsed-time interval
+PSS 7           ; 
 PSA 1           ;               park sample mode
+;===================================================================================================
+; Ascend State Settings
+;===================================================================================================
 ASI 20000       ; [msec]        ascent sample interval
+;---------------------------------------------------------------------------------------------------
+; Ascend State Settings - Rise Time-Series Data
+;---------------------------------------------------------------------------------------------------
 ADT 1800        ; [sec]         store sample data trigger - elapsed-time interval
 ADD 30          ; [dBar]        store sample data trigger - elapsed-pressure interval
-APS 100         ; [sec]         ascent pump time at start (guide: 100 for an ALTO near 2000 m)
-ARR 10          ; [cm/sec]      target rise rate
+;---------------------------------------------------------------------------------------------------
+; Ascend State Settings - Pump
+;---------------------------------------------------------------------------------------------------
+ARR 10           ; [cm/sec]      target rise rate
+APS 80          ; [sec]         time to pump to start rise
+APN 20          ; [sec]         pump on duration
+APF 100         ; [sec]         pump off duration
+ARC 11          ;               rise rate correction factor 
+APM 2400        ; [sec]         max oil pump runtime
+;===================================================================================================
+; Surface State Settings
+;===================================================================================================
 SSI 1000        ; [msec]        surface sample interval
+SSA 0           ;               sample averaging mode
+SSP 60          ; [sec]         oil pump run time at surface
+;---------------------------------------------------------------------------------------------------
+; Surface State Settings - Sat. Comm.
+;---------------------------------------------------------------------------------------------------
 SGT 15          ; [min]         GPS timeout
 SET 30          ; [min]         Iridium timeout
+;---------------------------------------------------------------------------------------------------
+; Surface State Settings - Surface Sampling
+;---------------------------------------------------------------------------------------------------
 SPT 300         ; [sec]         surface CTD storage
-SBM 1           ;               surface beacon mode
+SDS 10          ; [sec]         surface data storage
+;---------------------------------------------------------------------------------------------------
+; Surface State Settings - Air Assist
+;---------------------------------------------------------------------------------------------------
+SAM 1           ;               surface air assist mode
+SAO 1080        ; [sec]         air assist timeout
 `;
+const RBR_NAME="alto_rbr_argo_salinity-pp-enabled_v10.x_1-07.txt";
 
 /* ---------------------------------------------------------------- state */
 const $=id=>document.getElementById(id);
@@ -1130,6 +1334,7 @@ function renderAlarm(m){
   const badKeys=new Set(al.flatMap(x=>x.keys));
   document.querySelectorAll("input.bad").forEach(i=>{const k=i.id.replace(/^[pq]-/,"");if(!badKeys.has(k)) i.classList.remove("bad");});
   for(const k of badKeys) for(const id of ["p-"+k,"q-"+k]){const i=$(id); if(i) i.classList.add("bad");}
+  if([...badKeys].some(k=>!$("q-"+k)&&$("p-"+k))) $("allparams").open=true;
 }
 function rerun(){
   if(!mission) return;
@@ -1493,7 +1698,7 @@ function start(snap){
   if(!saved){try{saved=JSON.parse(localStorage.getItem(STORE)||"null");}catch(e){}}
   initChart();
   $("file").addEventListener("change",e=>{const f=e.target.files[0]; if(f) f.text().then(t=>load(t,f.name)); e.target.value="";});
-  $("ex").addEventListener("click",()=>{$("days").value=60; load(EXAMPLE,"example_mission.txt");});
+  $("ex").addEventListener("click",()=>{$("days").value=60; load(RBR_MISSION,RBR_NAME);});
   $("usepaste").addEventListener("click",()=>{const t=$("paste").value; if(t.trim()&&load(t,"pasted_mission.txt")) $("pastebox").open=false;});
   let depth=0;
   addEventListener("dragenter",e=>{e.preventDefault();depth++;$("drop").style.display="grid";});
@@ -1522,7 +1727,7 @@ function start(snap){
   if(hot&&hot.snapshot) hot.snapshot(()=>({text:S.text,name:S.name,edits:S.edits,opts:S.opts}));
   window.loadMissionText=(t,n)=>load(t,n);   // for scripted tests
   if(saved&&saved.text){applyOpts(saved.opts); load(saved.text,saved.name,saved.edits||{});}
-  else {$("days").value=60; load(EXAMPLE,"example_mission.txt");}
+  else {$("days").value=60; load(RBR_MISSION,RBR_NAME);}
 }
 const HOT=window.claude&&window.claude.hot;
 if(HOT&&HOT.ready) HOT.ready(start); else start((HOT&&HOT.data)||{});

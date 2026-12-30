@@ -7,7 +7,7 @@
 **To use it:**
 1. Click [`alto_mission_sim.html`](alto_mission_sim.html) above, then the **Download raw file** button (↓) at the top right of the file view.
 2. Open the downloaded file in your browser (double-click it, or drag it into a browser window).
-3. Click **Open mission file…** (or drag a mission file onto the page), or **Load example** to try it.
+3. Click **Open mission file…** (or drag a mission file onto the page), or **Load RBR mission** for the standard ALTO/RBR Argo mission (it also opens by default).
 
 **What it does:**
 - Loads an ALTO mission command file (`CODE [phase] value ; comment`).
