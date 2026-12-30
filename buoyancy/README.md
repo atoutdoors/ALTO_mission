@@ -5,7 +5,7 @@ Static buoyancy model for ALAMO and ALTO floats. Given a float's mass, volume an
 - the **reserve buoyancy at the surface** with the bladder fully inflated, and
 - the **maximum (equilibrium) depth** with the bladder fully retracted,
 
-plus the oil needed to hover at the surface or hold a target pressure, and the effect of adding mass, volume or syntactic foam.
+plus the oil needed to hover at the surface or hold a target pressure, and the effect of adding mass, volume or syntactic foam. A calculator gives the BZ-24 foam volume that makes a float neutral at a chosen depth.
 
 ## Files
 
